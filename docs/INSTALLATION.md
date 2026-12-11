@@ -15,18 +15,22 @@ Install the compatible loader separately. This release contains no game, recomp,
 ## Compiled release
 
 1. Download the Windows x64 ZIP and `SHA256SUMS.txt` from [Releases](https://github.com/fabricioply/police-radio-ds4/releases). The source-code ZIP is not the compiled mod.
-2. Compare the published checksum with `Get-FileHash .\police-radio-ds4-v0.7.0-alpha.1-win-x64.zip -Algorithm SHA256`.
+2. Compare the published checksum with `Get-FileHash .\police-radio-ds4-v0.7.0-alpha.2-win-x64.zip -Algorithm SHA256`.
 3. If Windows marked the ZIP as an Internet download, open its Properties and select **Unblock** before extracting. This lets its local startup scripts run under normal downloaded-script rules; the command uses RemoteSigned only for its own process, without changing global policy. Organizational Group Policy may still require administrator guidance.
 4. Extract into a separate folder. Close the game and previous receivers.
-5. Open PowerShell in the extracted folder:
-
-   ```powershell
-   powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Install.ps1 -GameRoot "D:\Games\YourRecomp"
-   ```
+5. Either use the [manual copy](#manual-installation) below, or double-click **Setup.exe**. In the optional UI, choose your game folder with **Browse**, then click **Install mod**. An existing installation changes the button to **Update mod**. You can also paste the folder path or a path to `bin/larp.exe`.
 
 The installer verifies hashes, backs up existing owned files and copies the mod. It creates `mods/PoliceRadioDS4/settings.json` only if absent. Backups are stored under `mods/PoliceRadioDS4/backups/`.
 
-Manual installation: copy the package's `mods` contents into the game's `mods` folder. If `mods/PoliceRadioDS4/settings.json` does not exist, copy `settings.example.json` to `settings.json`. Preserve an existing settings file during updates.
+## Manual installation
+
+The installer is optional. Copy the package's `mods` contents into the game's `mods` folder. If `mods/PoliceRadioDS4/settings.json` does not exist, copy `settings.example.json` to `settings.json`. Preserve an existing settings file during updates and keep a backup before replacing files manually.
+
+## Optional graphical setup
+
+**Setup.exe** opens an English Windows interface with a sunset, palms and dark neon theme. Folder validation happens before enabling actions. Progress and readable results are shown in the window; **Show details** reveals technical output when needed. The game and radio receivers must be closed before changing files. The installer does not need an extra SDK/runtime download on the supported Windows setup: its UI uses Windows' .NET Framework.
+
+Keep Setup.exe beside the extracted scripts, manifest and mods folder; do not run it from inside the ZIP or move only the EXE elsewhere. If Windows or organizational policy blocks the downloaded scripts, verify/unblock the trusted ZIP and re-extract, or use manual copying. The UI does not change global execution policy or elevate automatically.
 
 ## Without DS4Windows
 
@@ -70,7 +74,9 @@ Launch normally, load a save and press **Home**. Set **Controller audio ON**, ad
 
 ## Update, remove and roll back
 
-Close the game before updating, then run the new installer. It preserves settings and backs up replaced files. To uninstall:
+Close the game before updating, then open **Setup.exe** and choose **Update mod**. For removal, choose the same game folder and click **Remove mod**. Settings, logs, backups and other mods are preserved.
+
+Advanced users can still use the scripts directly:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Uninstall.ps1 -GameRoot "D:\Games\YourRecomp"

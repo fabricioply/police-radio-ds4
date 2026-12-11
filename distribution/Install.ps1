@@ -1,5 +1,11 @@
 param([Parameter(Mandatory=$true)][string]$GameRoot)
 $ErrorActionPreference='Stop'
+function Get-InstallerHash([string]$File) {
+    $stream=[IO.File]::OpenRead($File)
+    $sha=[Security.Cryptography.SHA256]::Create()
+    try {[BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','')}
+    finally {$sha.Dispose();$stream.Dispose()}
+}
 $root=[IO.Path]::GetFullPath($GameRoot).TrimEnd('\','/')
 foreach($required in @('bin\larp.exe','mods\ViceHook.dll')) {
     if(-not(Test-Path -LiteralPath (Join-Path $root $required) -PathType Leaf)){throw "Unsupported game folder: missing $required. See docs/INSTALLATION.md."}
@@ -20,7 +26,7 @@ foreach($file in $manifest.files) {
     $target=[IO.Path]::GetFullPath((Join-Path $root $relative))
     if(-not $source.StartsWith($PSScriptRoot.TrimEnd('\')+'\',[StringComparison]::OrdinalIgnoreCase)-or
        -not $target.StartsWith($root+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'Manifest path escapes its package or game folder.'}
-    if((Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash-ne$file.sha256){throw "Package integrity check failed: $relative"}
+    if((Get-InstallerHash $source)-ne$file.sha256){throw "Package integrity check failed: $relative"}
     $checked+=@{source=$source;target=$target;relative=$relative}
 }
 $backup=Join-Path $folder ('backups\'+(Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+[guid]::NewGuid().ToString('N').Substring(0,8))
@@ -30,8 +36,8 @@ foreach($entry in $checked) {
         $destination=Join-Path $backup $entry.relative
         $null=New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force
         Copy-Item -LiteralPath $entry.target -Destination $destination
-        $hash=(Get-FileHash -LiteralPath $entry.target).Hash
-        if((Get-FileHash -LiteralPath $destination).Hash-ne$hash){throw 'Backup verification failed.'}
+        $hash=Get-InstallerHash $entry.target
+        if((Get-InstallerHash $destination)-ne$hash){throw 'Backup verification failed.'}
         $saved+=@{path=$entry.relative;sha256=$hash}
     }
 }
@@ -39,7 +45,7 @@ if($saved.Count){@{gameRoot=$root;files=$saved}|ConvertTo-Json -Depth 5|Set-Cont
 foreach($entry in $checked) {
     $null=New-Item -ItemType Directory -Path (Split-Path -Parent $entry.target) -Force
     Copy-Item -LiteralPath $entry.source -Destination $entry.target -Force
-    if((Get-FileHash -LiteralPath $entry.target).Hash-ne(Get-FileHash -LiteralPath $entry.source).Hash){throw 'Installed file verification failed.'}
+    if((Get-InstallerHash $entry.target)-ne(Get-InstallerHash $entry.source)){throw 'Installed file verification failed.'}
 }
 $settings=Join-Path $folder 'settings.json'
 if(-not(Test-Path -LiteralPath $settings)){Copy-Item -LiteralPath (Join-Path $folder 'settings.example.json') -Destination $settings}

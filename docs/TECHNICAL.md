@@ -1,5 +1,11 @@
 # Technical details
 
+## Optional setup UI
+
+The alpha.2 distribution adds a small x64 Windows Forms `Setup.exe`. It uses Windows' .NET Framework, so no additional desktop runtime is bundled. Its sunset, palms and neon theme is drawn in code; no game artwork or fonts are redistributed. The UI validates the selected folder, detects an existing installation and runs the existing guarded PowerShell install/remove backend on a background task with hidden console windows. Results and optional technical details stay in the UI. Manual copying remains supported and no administrator elevation or global policy change is attempted automatically.
+
+This packaging update does not change the alpha.1 radio engine.
+
 ## Capture and coordination
 
 `PoliceRadioDS4.asi` uses ViceHook and MinHook to capture the observed `ScannerFE` mixer group in recomp build1794606036. It verifies the expected prologue before installing the hook; other layouts retain original audio. The source is48kHz mono in256-frame blocks, duplicated to stereo in a32-slot shared-memory ring with seqlock publication. IPC version4 is68416 bytes. Compiler-derived offsets are compared with C# during the build.

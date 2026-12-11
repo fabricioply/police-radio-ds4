@@ -1,11 +1,12 @@
 param([string]$OutputDirectory=(Join-Path (Split-Path -Parent $PSScriptRoot) 'dist'),[switch]$SkipArchive)
 $ErrorActionPreference='Stop'
 $project=Split-Path -Parent $PSScriptRoot
-$version='0.7.0-alpha.1'
+$version='0.7.0-alpha.2'
 $package=Join-Path ([IO.Path]::GetFullPath($OutputDirectory)) ('police-radio-ds4-v'+$version+'-win-x64')
 if(Test-Path -LiteralPath $package){throw 'Package output already exists. Choose a fresh OutputDirectory.'}
 $data=Join-Path $package 'mods\PoliceRadioDS4'
 $null=New-Item -ItemType Directory -Path $data -Force
+Copy-Item -LiteralPath (Join-Path $project 'build\Setup.exe') -Destination (Join-Path $package 'Setup.exe')
 Copy-Item -LiteralPath (Join-Path $project 'build\Release\PoliceRadioDS4.asi') -Destination (Join-Path $package 'mods\PoliceRadioDS4.asi')
 foreach($entry in @(
     @('build\native\ds4-native-audio.exe','ds4-native-audio.exe'),
@@ -36,6 +37,8 @@ foreach($name in @('Install.ps1','Uninstall.ps1')){Copy-Item -LiteralPath (Join-
 foreach($name in @('README.md','LICENSE','THIRD_PARTY_NOTICES.md')){Copy-Item -LiteralPath (Join-Path $project $name) -Destination (Join-Path $package $name)}
 $null=New-Item -ItemType Directory -Path (Join-Path $package 'docs')
 foreach($name in @('INSTALLATION.md','TROUBLESHOOTING.md','TECHNICAL.md')){Copy-Item -LiteralPath (Join-Path $project ('docs\'+$name)) -Destination (Join-Path $package ('docs\'+$name))}
+$null=New-Item -ItemType Directory -Path (Join-Path $package 'docs\images')
+Copy-Item -LiteralPath (Join-Path $project 'docs\images\setup.png') -Destination (Join-Path $package 'docs\images\setup.png')
 $files=@(Get-ChildItem -LiteralPath (Join-Path $package 'mods') -Recurse -File|Sort-Object FullName|ForEach-Object{
     [ordered]@{path=$_.FullName.Substring($package.Length+1).Replace('\','/');sha256=(Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant()}
 })

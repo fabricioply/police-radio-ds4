@@ -28,6 +28,7 @@ $layoutPath=Join-Path $buildRoot 'native-layout.json'
 if($LASTEXITCODE-ne0){throw 'Cannot export shared memory layout'}
 & $nativeExe --verify-abi $layoutPath
 if($LASTEXITCODE-ne0){throw 'C++/native IPC ABI check failed'}
+& (Join-Path $PSScriptRoot 'build-setup.ps1')
 $ctestPath = Join-Path (Split-Path -Parent $cmakePath) 'ctest.exe'
 & $ctestPath --test-dir $buildRoot -C $Configuration --output-on-failure
 if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }

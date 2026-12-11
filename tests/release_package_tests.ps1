@@ -4,7 +4,10 @@ $fixture=Join-Path ([IO.Path]::GetTempPath()) ('PoliceRadioDS4-release-test-'+[g
 $null=New-Item -ItemType Directory -Path $fixture
 try {
     & (Join-Path $project 'tools\build-release.ps1') -OutputDirectory $fixture -SkipArchive|Out-Null
-    $package=Join-Path $fixture 'police-radio-ds4-v0.7.0-alpha.1-win-x64'
+    $package=Join-Path $fixture 'police-radio-ds4-v0.7.0-alpha.2-win-x64'
+    if(-not(Test-Path -LiteralPath (Join-Path $package 'Setup.exe'))){throw 'Optional graphical installer is missing.'}
+    & (Join-Path $project 'build\Setup.Tests.exe') --release-package $package
+    if($LASTEXITCODE-ne0){throw 'GUI engine failed the full release install/update/remove round trip.'}
     $game=Join-Path $fixture 'game'
     $null=New-Item -ItemType Directory -Path (Join-Path $game 'bin'),(Join-Path $game 'mods')
     Set-Content -LiteralPath (Join-Path $game 'bin\larp.exe') -Value 'fixture only'

@@ -8,17 +8,16 @@ Experimental police scanner audio on a DualShock 4 speaker, with an English in-g
 
 Download the **Windows x64 ZIP** from [Releases](https://github.com/fabricioply/police-radio-ds4/releases). GitHub's **Source code** downloads do not include compiled binaries.
 
-1. Close the game and extract the release into a separate folder.
-2. Follow [Installation](docs/INSTALLATION.md), then run:
+1. Close the game and extract the complete release ZIP.
+2. **Manual copy:** copy its `mods` contents into the game's `mods` folder. On the first install, copy `settings.example.json` to `settings.json` inside `mods/PoliceRadioDS4`. Keep an existing settings file when updating.
+3. **Optional UI instead:** double-click **Setup.exe**, choose the game folder with **Browse**, then click **Install mod** or **Update mod**. No terminal commands are needed. The same window can remove the mod.
+4. Connect the Sony DS4 v2 over Bluetooth, start the game and press **Home**. Set **Controller audio** to **ON**.
 
-   ```powershell
-   powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Install.ps1 -GameRoot "D:\Games\YourRecomp"
-   ```
+Setup uses a sunset/palm, pink/cyan and dark-purple visual theme. It is optional: manual installation remains fully supported. The installer verifies hashes, backs up replaced mod files and preserves settings and other mods. It does not install drivers or change the Windows default output. See [Installation](docs/INSTALLATION.md) for details.
 
-3. Connect the Sony DS4 v2 over Bluetooth and start the game normally.
-4. Press **Home** to open **Police Radio**. Set **Controller audio** to **ON**.
+![Optional setup UI, rendered with a sample folder](docs/images/setup.png)
 
-The installer verifies hashes, backs up replaced mod files and preserves settings and other mods. It does not install drivers or change the Windows default output.
+The alpha.2 package adds this optional UI; the radio engine remains the tested alpha.1 engine.
 
 ## Features
 
