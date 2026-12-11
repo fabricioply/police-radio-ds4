@@ -1,0 +1,7 @@
+{
+  "audioBackend": "auto",
+  "autostart": true,
+  "controllerSpeaker": true,
+  "gain": 0.5,
+  "endpointId": ""
+}

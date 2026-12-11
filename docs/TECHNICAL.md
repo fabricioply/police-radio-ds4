@@ -1,0 +1,33 @@
+# Technical details
+
+## Capture and coordination
+
+`PoliceRadioDS4.asi` uses ViceHook and MinHook to capture the observed `ScannerFE` mixer group in recomp build1794606036. It verifies the expected prologue before installing the hook; other layouts retain original audio. The source is48kHz mono in256-frame blocks, duplicated to stereo in a32-slot shared-memory ring with seqlock publication. IPC version4 is68416 bytes. Compiler-derived offsets are compared with C# during the build.
+
+`ds4-native-audio.exe --auto-backend` starts exactly one worker: native Bluetooth when DS4Windows is absent, or `ds4-radio.exe --auto-detect` when present. Separate supervisor/receiver mutexes, plugin generations and worker epochs prevent retired receivers from rearming. A handoff invalidates the old epoch, disarms original-audio suppression and waits for that worker to exit before starting another.
+
+## Native Bluetooth
+
+HID metadata and Bluetooth ancestry identify the physical Sony DS4 v2 `054C:09CC`; virtual inputs are rejected. PCM48→32kHz conversion preserves phase across blocks. Live gain precedes SBC joint-stereo encoding:128 samples/channel,16 blocks,8 subbands, bitpool48,109 bytes/frame.
+
+Source-driven output starts with four real SBC frames in report`0x17` (462 bytes) and may drain a two-frame remainder in`0x14` (270 bytes). It does not pad an independent clock with continuous silence. Control uses`0x11`, mode`A0`, audio validity without claiming rumble/lightbar, and an output CRC with prefix`A2`. The input interval setting is4, matching the tested profile.
+
+Writes use bounded overlapped I/O, cancellation and draining. Pending buffers and the controller lease stay rooted if the OS has not completed cancellation. Only one native writer owns a physical controller. PCM is bounded to2048 stereo frames/64ms, discarding oldest complete frames on overflow. A source tail shorter than two SBC frames may remain until more data arrives.
+
+## DS4Windows route
+
+The tested DS4Windows IPC supplies managed input identity. The route requires a verified physical DS4 v2, Bluetooth, `ViiperDS4`, the calibrated profile and a unique active output with exact per-slot label and complete USB/IP ancestry/port.
+
+VIIPER exposes the original Sony USB persona `054C:05C4` even with v2 physical input. That output ancestry is accepted while physical input remains v2-only. WASAPI supplies48kHz stereo float to the explicit endpoint; Windows conversion and DS4Windows/VIIPER provide downstream formatting and Bluetooth delivery. No guessed fallback to another output is used.
+
+## Original audio and settings
+
+The callback suppresses the original scanner only when installed, enabled, ready, exclusive, not stopped, **Controller audio ON**, and heartbeat age≤250ms. It checks conditions again before muting. Disabling controller audio preserves the original signal even if a receiver writes a late ready flag.
+
+Presence queries run on a background thread; the writer reads immutable snapshots and retires missing, stale or ambiguous observations. Manual stop is durable per plugin session. `controllerSpeaker`, `autostart` and `gain` are independent, and preference saves preserve unrelated JSON keys.
+
+The mod does not automatically repair USB/IP, alter profiles/HidHide, install drivers, change pairing or select Windows' default audio device.
+
+## Verification limits
+
+Tests cover protocol/CRC, resampling, queue bounds, I/O lifetime, presence, real child-process handoffs, stop/generation/epoch guards, C++/C# ABI, actual callback mute protection and installer preservation. They do not prove compatibility with every launcher, controller, adapter or build. Human testing confirmed controls and scanner audio with DS4Windows open; native speaker audio was heard and improved after pacing changes. Other launchers have not been tested.

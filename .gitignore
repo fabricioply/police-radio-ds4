@@ -1,0 +1,8 @@
+/build/
+/dist/
+/.superpowers/
+/backups/
+/native-audio/bin/
+/native-audio/obj/
+*.log
+*.pdb
