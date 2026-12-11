@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
 $fixture = Join-Path $project ('.superpowers\package-test-' + [guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path (Join-Path $fixture 'bin'),(Join-Path $fixture 'mods')
-Set-Content -LiteralPath (Join-Path $fixture 'bin\larp.exe') -Value 'fixture only'
+Set-Content -LiteralPath (Join-Path $fixture 'bin\OtherRuntime.exe') -Value 'fixture only'
 Set-Content -LiteralPath (Join-Path $fixture 'mods\ViceHook.dll') -Value 'preserve ViceHook'
 Set-Content -LiteralPath (Join-Path $fixture 'mods\Kerosene.asi') -Value 'preserve other mod'
 $before = (Get-FileHash -LiteralPath (Join-Path $fixture 'mods\Kerosene.asi')).Hash

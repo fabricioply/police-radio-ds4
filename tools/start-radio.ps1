@@ -1,4 +1,4 @@
-param([switch]$Stop,[switch]$Mirror,[switch]$Automatic,[UInt64]$ExpectedGeneration=0)
+param([switch]$Stop,[switch]$Mirror,[switch]$Automatic,[UInt64]$ExpectedGeneration=0,[int]$GamePid=0)
 $ErrorActionPreference = 'Stop'
 try {
     if (-not $Stop) {
@@ -6,10 +6,11 @@ try {
         # Older settings files omit autostart; the default is enabled.
         if ($Automatic -and $settings.autostart -eq $false) { exit 0 }
     }
-    $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-    $gamePath = [IO.Path]::GetFullPath((Join-Path $root 'bin\larp.exe'))
-    $games = @(Get-Process -Name larp -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $gamePath })
-    if ($games.Count -ne 1) { throw 'Open this LARP installation and load a save first (exactly one game process required).' }
+    . (Join-Path $PSScriptRoot 'HostContext.ps1')
+    $modDirectory=Split-Path -Parent $PSScriptRoot
+    $games=@(Get-RadioHosts $modDirectory -PluginOnly -GamePid $GamePid)
+    if($GamePid -gt 0){$games=@($games|Where-Object{$_.Id -eq $GamePid})}
+    if($games.Count -ne 1){throw 'Load a save with PoliceRadioDS4.asi enabled in this installation (exactly one matching host required).'}
     $nativeWorker = Join-Path $PSScriptRoot 'ds4-native-audio.exe'
     $legacyWorker = Join-Path $PSScriptRoot 'ds4-radio.exe'
     if ($Stop) { $stopWorker=$legacyWorker; if(Test-Path -LiteralPath $nativeWorker){$stopWorker=$nativeWorker}; & $stopWorker --pid $games[0].Id --stop; exit $LASTEXITCODE }

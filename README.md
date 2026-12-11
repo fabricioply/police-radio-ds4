@@ -9,8 +9,8 @@ Experimental police scanner audio on a DualShock 4 speaker, with an English in-g
 Download the **Windows x64 ZIP** from [Releases](https://github.com/fabricioply/police-radio-ds4/releases). GitHub's **Source code** downloads do not include compiled binaries.
 
 1. Close the game and extract the complete release ZIP.
-2. **Manual copy:** copy its `mods` contents into the game's `mods` folder. On the first install, copy `settings.example.json` to `settings.json` inside `mods/PoliceRadioDS4`. Keep an existing settings file when updating.
-3. **Optional UI instead:** double-click **Setup.exe**, choose the game folder with **Browse**, then click **Install mod** or **Update mod**. No terminal commands are needed. The same window can remove the mod.
+2. **Manual copy:** copy its `mods` contents into the actual ViceHook mod folder (usually `mods` or `plugins`). On the first install, copy `settings.example.json` to `settings.json` inside `mods/PoliceRadioDS4`. Keep an existing settings file when updating.
+3. **Optional UI instead:** double-click **Setup.exe**, choose the game or actual mod folder with **Browse**, then click **Install mod** or **Update mod**. No terminal commands are needed. The same window can remove the mod.
 4. Connect the Sony DS4 v2 over Bluetooth, start the game and press **Home**. Set **Controller audio** to **ON**.
 
 Setup uses a sunset/palm, pink/cyan and dark-purple visual theme. It is optional: manual installation remains fully supported. The installer verifies hashes, backs up replaced mod files and preserves settings and other mods. It does not install drivers or change the Windows default output. See [Installation](docs/INSTALLATION.md) for details.
@@ -43,7 +43,7 @@ The name is launcher-neutral. Compatibility depends on the recomp build, mixer, 
 | Physical DS4 v1, DS4 USB, third-party pads, DualSense | **Not supported by the current validated route** |
 | Every reconnect, sleep/resume, hot-swap, adapter and volume scenario | **Not exhaustively tested** |
 
-The current implementation expects `bin/larp.exe` and `mods/ViceHook.dll`. Another launcher may use that same runtime, but has not been verified. Unsupported mixer layouts are refused.
+No launcher executable name is required. Automatic startup uses the PID of the process that loaded the plugin. Select the game folder or the actual `mods`/`plugins` folder containing a compatible `ViceHook.dll`. Other launchers have not been tested in-game. The compatible ViceHook API and supported recomp mixer layout are still required; unsupported mixer layouts are refused.
 
 ## English menu
 

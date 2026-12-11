@@ -6,6 +6,7 @@ ReceiverCommand make_receiver_command(const std::filesystem::path& plugin, const
     result.directory=result.script.parent_path().wstring();
     result.application=(system/L"WindowsPowerShell"/L"v1.0"/L"powershell.exe").wstring();
     result.arguments=L"\""+result.application+L"\" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -WindowStyle Hidden -File \""+result.script.wstring()+L"\" -Automatic";
+    result.arguments+=L" -GamePid "+std::to_wstring(GetCurrentProcessId());
     if(generation)result.arguments+=L" -ExpectedGeneration "+std::to_wstring(generation);
     return result;
 }

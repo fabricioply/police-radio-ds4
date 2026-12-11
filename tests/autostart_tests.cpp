@@ -19,10 +19,12 @@ int main() {
     const auto script=helper/L"Start-Radio.ps1";
     const auto marker=helper/L"automatic.marker";
     // Real PowerShell fixture tests quoting, mode and hidden process creation.
-    std::ofstream(script)<<"param([switch]$Automatic)\nif (-not $Automatic) { exit 9 }\nStart-Sleep -Milliseconds 500\nSet-Content -LiteralPath (Join-Path $PSScriptRoot 'automatic.marker') -Value 'started'\n";
+    std::ofstream(script)<<"param([switch]$Automatic,[int]$GamePid)\nif (-not $Automatic -or $GamePid -le 0) { exit 9 }\nStart-Sleep -Milliseconds 500\nSet-Content -LiteralPath (Join-Path $PSScriptRoot 'automatic.marker') -Value 'started'\n";
     const auto command=make_receiver_command(plugin,system);
     check(command.application==(std::filesystem::path(system)/L"WindowsPowerShell/v1.0/powershell.exe").make_preferred().wstring(),"uses_explicit_system_powershell");
     check(command.script==script,"helper_resolved_relative_to_asi");
+    const auto bound=make_receiver_command(plugin,system,42);
+    check(bound.arguments.find(L"-GamePid "+std::to_wstring(GetCurrentProcessId()))!=std::wstring::npos,"autostart_binds_actual_host_pid_not_launcher_name");
     check(command.arguments.find(L"-ExecutionPolicy RemoteSigned")!=std::wstring::npos,"local_mod_script_policy_is_process_scoped");
     auto child=start_hidden_receiver(command);
     check(child.process!=nullptr,"starts_helper_in_path_with_spaces");

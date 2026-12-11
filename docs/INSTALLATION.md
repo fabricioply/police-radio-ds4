@@ -2,11 +2,11 @@
 
 ## Compatibility
 
-Tested: Windows x64, Sony DS4 v2 over Bluetooth, recomp build1794606036 through LarpCity1.3.0, ViceHook0.3.2. **Other launchers have not been tested.** The current installer/runtime expects this layout:
+Tested: Windows x64, Sony DS4 v2 over Bluetooth, recomp build1794606036 through LarpCity1.3.0, ViceHook0.3.2. **Other launchers have not been tested.** No executable name is required. This is an example layout; `plugins` or a directly selected loader folder can also be used:
 
 ```text
 YourRecomp/
-  bin/larp.exe
+  bin/YourRuntime.exe
   mods/ViceHook.dll
 ```
 
@@ -15,16 +15,16 @@ Install the compatible loader separately. This release contains no game, recomp,
 ## Compiled release
 
 1. Download the Windows x64 ZIP and `SHA256SUMS.txt` from [Releases](https://github.com/fabricioply/police-radio-ds4/releases). The source-code ZIP is not the compiled mod.
-2. Compare the published checksum with `Get-FileHash .\police-radio-ds4-v0.7.0-alpha.2-win-x64.zip -Algorithm SHA256`.
+2. Compare the published checksum with `Get-FileHash .\police-radio-ds4-v0.7.0-alpha.3-win-x64.zip -Algorithm SHA256`.
 3. If Windows marked the ZIP as an Internet download, open its Properties and select **Unblock** before extracting. This lets its local startup scripts run under normal downloaded-script rules; the command uses RemoteSigned only for its own process, without changing global policy. Organizational Group Policy may still require administrator guidance.
 4. Extract into a separate folder. Close the game and previous receivers.
-5. Either use the [manual copy](#manual-installation) below, or double-click **Setup.exe**. In the optional UI, choose your game folder with **Browse**, then click **Install mod**. An existing installation changes the button to **Update mod**. You can also paste the folder path or a path to `bin/larp.exe`.
+5. Either use the [manual copy](#manual-installation) below, or double-click **Setup.exe**. In the optional UI, choose your game folder with **Browse**, then click **Install mod**. An existing installation changes the button to **Update mod**. You can also paste the folder path or any runtime executable path, or select the actual `mods`/`plugins` folder containing `ViceHook.dll`.
 
-The installer verifies hashes, backs up existing owned files and copies the mod. It creates `mods/PoliceRadioDS4/settings.json` only if absent. Backups are stored under `mods/PoliceRadioDS4/backups/`.
+The installer verifies hashes, backs up existing owned files and copies the mod. Inside the selected mod folder, it creates `PoliceRadioDS4/settings.json` only if absent. Backups are stored under `PoliceRadioDS4/backups/`.
 
 ## Manual installation
 
-The installer is optional. Copy the package's `mods` contents into the game's `mods` folder. If `mods/PoliceRadioDS4/settings.json` does not exist, copy `settings.example.json` to `settings.json`. Preserve an existing settings file during updates and keep a backup before replacing files manually.
+The installer is optional. Copy the package's `mods` contents into your actual ViceHook mod folder (commonly `mods` or `plugins`). If `mods/PoliceRadioDS4/settings.json` does not exist, copy `settings.example.json` to `settings.json`. Preserve an existing settings file during updates and keep a backup before replacing files manually.
 
 ## Optional graphical setup
 
@@ -83,3 +83,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Uninstall.ps1 -G
 ```
 
 The uninstaller removes only enumerated runtime files, preserving settings, logs, backups and other mods. To roll back, restore the files from a verified backup to their original relative paths with the game closed. Uninstalling this mod does not require removing drivers.
+
+### Launcher detection
+
+The executable name is not used for automatic startup: the plugin passes its actual host PID. Manual start/stop finds the process loading this exact plugin file. If multiple mod folders are found, select the exact one. For manual installation, copy the contents of the ZIP `mods` folder into your actual loader directory. A compatible ViceHook loader and supported game mixer build are required. Other launchers remain untested in-game; report problems on Issues or Discussions.

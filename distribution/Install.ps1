@@ -6,13 +6,12 @@ function Get-InstallerHash([string]$File) {
     try {[BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','')}
     finally {$sha.Dispose();$stream.Dispose()}
 }
-$root=[IO.Path]::GetFullPath($GameRoot).TrimEnd('\','/')
-foreach($required in @('bin\larp.exe','mods\ViceHook.dll')) {
-    if(-not(Test-Path -LiteralPath (Join-Path $root $required) -PathType Leaf)){throw "Unsupported game folder: missing $required. See docs/INSTALLATION.md."}
-}
-$game=Join-Path $root 'bin\larp.exe'
-if(Get-Process -Name larp -ErrorAction SilentlyContinue|Where-Object{$_.Path-eq$game}){throw 'Close the game before installing.'}
-$folder=Join-Path $root 'mods\PoliceRadioDS4'
+ . (Join-Path $PSScriptRoot 'mods\PoliceRadioDS4\HostContext.ps1')
+$layout=Resolve-RadioLayout $GameRoot
+$root=$layout.ModDirectory
+if(-not $layout.HasLoader){throw 'Install the compatible ViceHook.dll loader first.'}
+if(@(Get-RadioHosts $root).Count){throw 'Close this game installation before changing the mod.'}
+$folder=Join-Path $root 'PoliceRadioDS4'
 foreach($name in @('ds4-native-audio','ds4-radio')) {
     $expected=Join-Path $folder ($name+'.exe')
     if(Get-Process -Name $name -ErrorAction SilentlyContinue|Where-Object{$_.Path-eq$expected}){throw 'Stop the radio receiver before installing.'}
@@ -23,9 +22,9 @@ foreach($file in $manifest.files) {
     $relative=[string]$file.path
     if(-not $relative.StartsWith('mods/',[StringComparison]::Ordinal)){throw 'Manifest contains a non-mod path.'}
     $source=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot $relative))
-    $target=[IO.Path]::GetFullPath((Join-Path $root $relative))
+    $target=[IO.Path]::GetFullPath((Join-Path $root $relative.Substring(5)))
     if(-not $source.StartsWith($PSScriptRoot.TrimEnd('\')+'\',[StringComparison]::OrdinalIgnoreCase)-or
-       -not $target.StartsWith($root+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'Manifest path escapes its package or game folder.'}
+       -not $target.StartsWith($root.TrimEnd('\')+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'Manifest path escapes its package or game folder.'}
     if((Get-InstallerHash $source)-ne$file.sha256){throw "Package integrity check failed: $relative"}
     $checked+=@{source=$source;target=$target;relative=$relative}
 }

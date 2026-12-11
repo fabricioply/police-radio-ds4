@@ -5,6 +5,8 @@ using System.Text;
 namespace PoliceRadioSetup {
     public sealed class FolderInspection {
         public string Root="";
+        public string ModDirectory="";
+        public bool HasLoader;
         public bool Valid;
         public bool Installed;
         public string Message="Choose the game folder.";
@@ -21,14 +23,27 @@ namespace PoliceRadioSetup {
             if(String.IsNullOrWhiteSpace(supplied))return result;
             try {
                 string root=Path.GetFullPath(supplied.Trim().Trim('"'));
-                if(File.Exists(root)&&String.Equals(Path.GetFileName(root),"larp.exe",StringComparison.OrdinalIgnoreCase))root=Path.GetDirectoryName(root);
-                if(File.Exists(Path.Combine(root,"larp.exe"))&&String.Equals(Path.GetFileName(root.TrimEnd(Path.DirectorySeparatorChar)),"bin",StringComparison.OrdinalIgnoreCase))root=Path.GetDirectoryName(root);
+                if(File.Exists(root))root=Path.GetDirectoryName(root);
+                if(!Directory.Exists(root)){result.Message="Selected folder does not exist.";return result;}
                 if(root.Length>Path.GetPathRoot(root).Length)root=root.TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);
-                result.Root=root;
-                if(!File.Exists(Path.Combine(root,"bin","larp.exe"))){result.Message="Cannot find bin\\larp.exe. Choose the game folder containing bin and mods.";return result;}
-                if(!File.Exists(Path.Combine(root,"mods","ViceHook.dll"))){result.Message="ViceHook.dll is missing from mods. Install the compatible loader first.";return result;}
+                string selected=null;
+                for(int depth=0;depth<4&&!String.IsNullOrEmpty(root);depth++) {
+                    var candidates=new System.Collections.Generic.List<string>();
+                    if(File.Exists(Path.Combine(root,"ViceHook.dll"))||File.Exists(Path.Combine(root,"PoliceRadioDS4.asi")))candidates.Add(root);
+                    else foreach(string name in new[]{"mods","plugins","asi"}) {
+                        string child=Path.Combine(root,name);
+                        if(File.Exists(Path.Combine(child,"ViceHook.dll"))||File.Exists(Path.Combine(child,"PoliceRadioDS4.asi")))candidates.Add(child);
+                    }
+                    if(candidates.Count>1){result.Message="Multiple mod folders found. Select the exact folder containing ViceHook.dll.";return result;}
+                    if(candidates.Count==1){selected=candidates[0];break;}
+                    root=Path.GetDirectoryName(root);
+                }
+                if(selected==null){result.Message="Choose the game or mods/plugins folder containing the compatible ViceHook.dll loader.";return result;}
+                result.ModDirectory=selected;
+                result.Root=String.Equals(Path.GetFileName(selected),"mods",StringComparison.OrdinalIgnoreCase)?Path.GetDirectoryName(selected):selected;
+                result.HasLoader=File.Exists(Path.Combine(selected,"ViceHook.dll"));
                 result.Valid=true;
-                result.Installed=File.Exists(Path.Combine(root,"mods","PoliceRadioDS4.asi"));
+                result.Installed=File.Exists(Path.Combine(selected,"PoliceRadioDS4.asi"));
                 result.Message=result.Installed?"Mod found. Ready to update or remove it.":"Game folder found. Ready to install.";
             }catch(ArgumentException){result.Message="This folder path is not valid.";}
              catch(NotSupportedException){result.Message="This folder path is not supported.";}
@@ -48,11 +63,12 @@ namespace PoliceRadioSetup {
         public OperationResult Run(string operation,string supplied,Action<string> log) {
             if(operation!="Install"&&operation!="Uninstall")throw new ArgumentException("Unknown setup operation.");
             var folder=Inspect(supplied);
+            if(operation=="Install"&&!folder.HasLoader)throw new InvalidOperationException("Install the compatible ViceHook.dll loader first.");
             if(!folder.Valid)throw new InvalidOperationException(folder.Message);
             string script=Path.Combine(packageRoot,operation+".ps1");
             if(!File.Exists(script)||!File.Exists(Path.Combine(packageRoot,"manifest.json")))throw new InvalidOperationException("Extract the complete release ZIP before running Setup.exe.");
             string host=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"System32","WindowsPowerShell","v1.0","powershell.exe");
-            var start=new ProcessStartInfo(host,"-NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "+Quote(script)+" -GameRoot "+Quote(folder.Root));
+            var start=new ProcessStartInfo(host,"-NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "+Quote(script)+" -GameRoot "+Quote(folder.ModDirectory));
             start.UseShellExecute=false;start.CreateNoWindow=true;start.WindowStyle=ProcessWindowStyle.Hidden;
             start.WorkingDirectory=packageRoot;start.RedirectStandardOutput=true;start.RedirectStandardError=true;
             var output=new StringBuilder();object gate=new object();

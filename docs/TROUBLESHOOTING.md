@@ -4,7 +4,7 @@ Not every configuration has been tested. Report bugs in [Issues](https://github.
 
 ## Optional Setup window
 
-Extract the complete release before opening Setup.exe; moving only the EXE or running it inside the ZIP leaves its package files unavailable. Select the folder containing bin and mods, or paste the path to bin/larp.exe. Close the game and receiver before installing or removing files.
+Extract the complete release before opening Setup.exe; moving only the EXE or running it inside the ZIP leaves its package files unavailable. Select the game folder or the actual mods/plugins folder containing the compatible ViceHook.dll loader. Any runtime executable name is accepted. Close the game and receiver before installing or removing files.
 
 If an operation fails, the window displays the result and opens **Details**. You can select/copy that text for an issue. A protected game folder may require appropriate file permissions; the UI does not elevate automatically. Downloaded scripts still follow Windows/organizational policy. Manual copying is available if you prefer not to use setup.
 

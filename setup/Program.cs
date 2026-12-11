@@ -77,8 +77,8 @@ namespace PoliceRadioSetup {
             var body=new Panel{Dock=DockStyle.Fill,AutoScroll=true,Padding=new Padding(24,18,24,12)};
             var table=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=1,Padding=new Padding(0)};
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-            AddRow(table,new Label{Text="Choose your game folder",AutoSize=true,Font=new Font("Segoe UI Semibold",12),Margin=new Padding(0,0,0,5)});
-            AddRow(table,new Label{Text="The folder containing bin and mods. Other launchers are untested.",AutoSize=true,ForeColor=muted,Margin=new Padding(0,0,0,13)});
+            AddRow(table,new Label{Text="Choose your game or mod folder",AutoSize=true,Font=new Font("Segoe UI Semibold",12),Margin=new Padding(0,0,0,5)});
+            AddRow(table,new Label{Text="Select the game or ViceHook mod folder. Other launchers are untested.",AutoSize=true,ForeColor=muted,Margin=new Padding(0,0,0,13)});
             var pathRow=new TableLayoutPanel{Height=42,Dock=DockStyle.Fill,ColumnCount=2,Margin=new Padding(0,0,0,10)};
             pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,112));
             folder.Dock=DockStyle.Fill;folder.Font=new Font("Segoe UI",11);folder.Margin=new Padding(0,6,12,0);folder.TabIndex=0;folder.AccessibleName="Game folder";
@@ -104,7 +104,7 @@ namespace PoliceRadioSetup {
             Controls.Add(body);Controls.Add(footer);Controls.Add(header);
             browse.Click+=delegate {
                 using(var picker=new FolderBrowserDialog()) {
-                    picker.Description="Select the game folder containing bin and mods";picker.ShowNewFolderButton=false;
+                    picker.Description="Select the game folder or the folder containing ViceHook.dll";picker.ShowNewFolderButton=false;
                     var inspection=InstallerEngine.Inspect(folder.Text);if(Directory.Exists(inspection.Root))picker.SelectedPath=inspection.Root;
                     if(picker.ShowDialog(this)==DialogResult.OK)folder.Text=picker.SelectedPath;
                 }
@@ -113,7 +113,7 @@ namespace PoliceRadioSetup {
             install.Click+=async delegate {await RunOperation("Install");};
             remove.Click+=async delegate {await RunOperation("Uninstall");};
             detailToggle.LinkClicked+=delegate {details.Visible=!details.Visible;detailToggle.Text=details.Visible?"Hide details":"Show details";};
-            manual.LinkClicked+=delegate {MessageBox.Show(this,"1. Close the game.\n2. Copy this release's mods folder into the game folder.\n3. If settings.json does not exist, copy settings.example.json to settings.json inside mods\\PoliceRadioDS4.\n\nKeep an existing settings.json when updating.","Manual installation",MessageBoxButtons.OK,MessageBoxIcon.Information);};
+            manual.LinkClicked+=delegate {MessageBox.Show(this,"1. Close the game.\n2. Copy the contents of this release's mods folder into your actual loader folder.\n3. If settings.json does not exist, copy settings.example.json to settings.json inside PoliceRadioDS4 in that folder.\n\nKeep an existing settings.json when updating.","Manual installation",MessageBoxButtons.OK,MessageBoxIcon.Information);};
             guide.LinkClicked+=delegate {try{Process.Start(new ProcessStartInfo("https://github.com/fabricioply/police-radio-ds4/blob/main/docs/INSTALLATION.md"){UseShellExecute=true});}catch(Exception){ShowStatus("Could not open the guide. Read docs/INSTALLATION.md in this release.",muted);}};
             FormClosing+=delegate(object sender,FormClosingEventArgs close){if(busy&&close.CloseReason==CloseReason.UserClosing){close.Cancel=true;ShowStatus("An operation is still running. Wait for its result before closing.",muted);}};
             refresh.Interval=1000;refresh.Tick+=delegate{if(!busy)RefreshState();};refresh.Start();
@@ -127,17 +127,13 @@ namespace PoliceRadioSetup {
             button.FlatAppearance.BorderColor=Color.FromArgb(105,80,125);button.BackColor=primary?accent:Color.FromArgb(39,31,56);
             button.ForeColor=primary?Color.FromArgb(39,19,52):ink;button.Font=new Font("Segoe UI Semibold",11);button.Cursor=Cursors.Hand;button.Height=42;
         }
-        static bool AnyRunning(string name) {
-            var processes=Process.GetProcessesByName(name);bool any=processes.Length!=0;foreach(var process in processes)process.Dispose();return any;
-        }
         void ShowStatus(string message,Color color) {status.Text=message;status.ForeColor=color;}
         void RefreshState() {
             var inspection=InstallerEngine.Inspect(folder.Text);
-            bool running=AnyRunning("larp")||AnyRunning("ds4-radio")||AnyRunning("ds4-native-audio");
             install.Text=inspection.Installed?"Update mod":"Install mod";
-            install.Enabled=!busy&&inspection.Valid&&!running;remove.Enabled=!busy&&inspection.Valid&&inspection.Installed&&!running;
+            install.Enabled=!busy&&inspection.Valid&&inspection.HasLoader;remove.Enabled=!busy&&inspection.Valid&&inspection.Installed;
             browse.Enabled=folder.Enabled=!busy;
-            if(!hasResult&&!busy)ShowStatus(running?"Close the game and its radio receiver before making changes.":inspection.Message,inspection.Valid&&!running?success:muted);
+            if(!hasResult&&!busy)ShowStatus(inspection.Message,inspection.Valid?success:muted);
         }
         void AppendLog(string line) {
             if(IsDisposed||!IsHandleCreated)return;
@@ -148,7 +144,7 @@ namespace PoliceRadioSetup {
             busy=true;hasResult=false;details.Clear();RefreshState();progress.Style=ProgressBarStyle.Marquee;progress.MarqueeAnimationSpeed=25;
             ShowStatus(operation=="Install"?"Installing... Your existing settings will be kept.":"Removing the mod... Your settings will be kept.",muted);
             try {
-                var result=await Task.Run(delegate{return engine.Run(operation,inspection.Root,AppendLog);});
+                var result=await Task.Run(delegate{return engine.Run(operation,inspection.ModDirectory,AppendLog);});
                 hasResult=true;
                 if(result.ExitCode==0){progress.Style=ProgressBarStyle.Continuous;progress.Value=100;ShowStatus(operation=="Install"?"Installed. Start the game and press Home for settings.":"Mod removed. Your settings and backups were kept.",success);}
                 else{ShowStatus("The operation failed. Check the details below, then try again.",errorColor);details.Visible=true;detailToggle.Text="Hide details";progress.Value=0;}

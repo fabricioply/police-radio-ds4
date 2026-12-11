@@ -4,13 +4,13 @@ $fixture=Join-Path ([IO.Path]::GetTempPath()) ('PoliceRadioDS4-release-test-'+[g
 $null=New-Item -ItemType Directory -Path $fixture
 try {
     & (Join-Path $project 'tools\build-release.ps1') -OutputDirectory $fixture -SkipArchive|Out-Null
-    $package=Join-Path $fixture 'police-radio-ds4-v0.7.0-alpha.2-win-x64'
+    $package=Join-Path $fixture 'police-radio-ds4-v0.7.0-alpha.3-win-x64'
     if(-not(Test-Path -LiteralPath (Join-Path $package 'Setup.exe'))){throw 'Optional graphical installer is missing.'}
     & (Join-Path $project 'build\Setup.Tests.exe') --release-package $package
     if($LASTEXITCODE-ne0){throw 'GUI engine failed the full release install/update/remove round trip.'}
     $game=Join-Path $fixture 'game'
     $null=New-Item -ItemType Directory -Path (Join-Path $game 'bin'),(Join-Path $game 'mods')
-    Set-Content -LiteralPath (Join-Path $game 'bin\larp.exe') -Value 'fixture only'
+    Set-Content -LiteralPath (Join-Path $game 'bin\AnotherRuntime.exe') -Value 'fixture only'
     Set-Content -LiteralPath (Join-Path $game 'mods\ViceHook.dll') -Value 'loader fixture'
     Set-Content -LiteralPath (Join-Path $game 'mods\Other.asi') -Value 'keep other mod'
     $otherHash=(Get-FileHash -LiteralPath (Join-Path $game 'mods\Other.asi')).Hash
@@ -26,6 +26,20 @@ try {
     if(@(Get-ChildItem -LiteralPath (Join-Path $game 'mods\PoliceRadioDS4\backups') -Filter manifest.json -Recurse).Count-ne1){throw 'Verified backup manifest missing.'}
     $manifest=Get-Content -LiteralPath (Join-Path $package 'manifest.json') -Raw|ConvertFrom-Json
     if(@($manifest.files|Where-Object{$_.path-match'(?i)settings\.json$|\.pdb$|diagnostic|\.log$|ViceHook|Kerosene'}).Count){throw 'Unnecessary or personal runtime file in release.'}
+    . (Join-Path $project 'tools\host-context.ps1')
+    Add-Type -TypeDefinition 'public static class RadioModuleFixture { [System.Runtime.InteropServices.DllImport("kernel32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)] public static extern System.IntPtr LoadLibrary(string path); [System.Runtime.InteropServices.DllImport("kernel32.dll")] public static extern bool FreeLibrary(System.IntPtr h); }'
+    $modulePath=Join-Path $fixture 'PoliceRadioDS4.asi'
+    Copy-Item -LiteralPath (Join-Path $env:WINDIR 'System32\version.dll') -Destination $modulePath
+    $handle=[RadioModuleFixture]::LoadLibrary($modulePath)
+    if($handle -eq [IntPtr]::Zero){throw 'Cannot load test module.'}
+    try {
+        $hosts=@(Get-RadioHosts $fixture -PluginOnly -GamePid $PID)
+        if($hosts.Count -ne 1 -or $hosts[0].Id -ne $PID){throw 'Actual host PID was not found without a launcher name.'}
+        $hosts=@(Get-RadioHosts $fixture -PluginOnly)
+        if($hosts.Count -ne 1 -or $hosts[0].Id -ne $PID){throw 'Manual start could not find exact loaded plugin path.'}
+        if(@(Get-RadioHosts (Join-Path $fixture 'other') -PluginOnly -GamePid $PID).Count){throw 'Different installation matched this host.'}
+    } finally { $null=[RadioModuleFixture]::FreeLibrary($handle) }
+    Write-Output 'PASS host discovery: actual PID, manual exact module path, unrelated installation rejected.'
     $tampered=Join-Path $package 'mods\PoliceRadioDS4\Start-Radio.ps1'
     Add-Content -LiteralPath $tampered -Value '# tamper fixture'
     $refused=$false;try{& $installer -GameRoot $game|Out-Null}catch{$refused=$true}

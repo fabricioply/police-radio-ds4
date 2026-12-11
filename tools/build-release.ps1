@@ -1,7 +1,7 @@
 param([string]$OutputDirectory=(Join-Path (Split-Path -Parent $PSScriptRoot) 'dist'),[switch]$SkipArchive)
 $ErrorActionPreference='Stop'
 $project=Split-Path -Parent $PSScriptRoot
-$version='0.7.0-alpha.2'
+$version='0.7.0-alpha.3'
 $package=Join-Path ([IO.Path]::GetFullPath($OutputDirectory)) ('police-radio-ds4-v'+$version+'-win-x64')
 if(Test-Path -LiteralPath $package){throw 'Package output already exists. Choose a fresh OutputDirectory.'}
 $data=Join-Path $package 'mods\PoliceRadioDS4'
@@ -12,6 +12,7 @@ foreach($entry in @(
     @('build\native\ds4-native-audio.exe','ds4-native-audio.exe'),
     @('build\Release\ds4-radio.exe','ds4-radio.exe'),
     @('tools\start-radio.ps1','Start-Radio.ps1'),
+    @('tools\host-context.ps1','HostContext.ps1'),
     @('config\settings.example.json','settings.example.json'),
     @('third_party\minhook-1.3.3\LICENSE.txt','MinHook-LICENSE.txt'),
     @('third_party\nlohmann-json-3.11.3\LICENSE.MIT','JSON-LICENSE.txt'),
