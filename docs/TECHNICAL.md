@@ -2,9 +2,7 @@
 
 ## Optional setup UI
 
-The alpha.2 distribution adds a small x64 Windows Forms `Setup.exe`. It uses Windows' .NET Framework, so no additional desktop runtime is bundled. Its sunset, palms and neon theme is drawn in code; no game artwork or fonts are redistributed. The UI validates the selected folder, detects an existing installation and runs the existing guarded PowerShell install/remove backend on a background task with hidden console windows. Results and optional technical details stay in the UI. Manual copying remains supported and no administrator elevation or global policy change is attempted automatically.
-
-This packaging update does not change the alpha.1 radio engine.
+The **v0.8.0-alpha.1** distribution ships a redesigned x64 Windows Forms `Setup.exe` with a frameless DWM rounded window, cached backdrop compositing, and a translucent Leonida / Vice Beach sunset glass theme drawn in code (no game artwork or fonts are redistributed, and no extra desktop runtime is bundled). It auto-detects installed LARP and VODKA folders from their launcher configs, supports drag-and-drop, validates folder boundaries, warns about (and optionally renames in one click) conflicting `xinput1_4.dll` proxies beside `vodka.exe`, exposes a one-click Bluetooth DS4 speaker tone test (`--tone`), and runs the guarded PowerShell install/remove backend in hidden console windows. Meanwhile, `ds4-native-audio.exe` is published as a trimmed single-file `.NET 8` binary (~10.2 MB). Manual copying remains supported and no administrator elevation or global policy change is attempted automatically.
 
 ## Capture and coordination
 

@@ -2,7 +2,7 @@
 
 Experimental police scanner audio on a DualShock 4 speaker, with an English in-game menu and automatic native Bluetooth, direct USB, and DS4Windows routing.
 
-**Not every setup, launcher or usage scenario has been tested. Other launchers are untested. If you find a bug, please report it through [Issues](https://github.com/fabricioply/police-radio-ds4/issues/new/choose) or [Discussions](https://github.com/fabricioply/police-radio-ds4/discussions).**
+**Not every setup, launcher or usage scenario has been tested. LARP and VODKA have been tested locally; other launchers remain untested. If you find a bug, please report it through [Issues](https://github.com/fabricioply/police-radio-ds4/issues/new/choose) or [Discussions](https://github.com/fabricioply/police-radio-ds4/discussions).**
 
 ## Download and install
 
@@ -10,20 +10,20 @@ Download the **Windows x64 ZIP** from [Releases](https://github.com/fabricioply/
 
 1. Close the game and extract the complete release ZIP.
 2. **Manual copy:** copy its `mods` contents into the actual ViceHook mod folder (usually `mods` or `plugins`). On the first install, copy `settings.example.json` to `settings.json` inside `mods/PoliceRadioDS4`. Keep an existing settings file when updating.
-3. **Optional UI instead:** double-click **Setup.exe**, choose the game or actual mod folder with **Browse**, then click **Install mod** or **Update mod**. No terminal commands are needed. The same window can remove the mod.
+3. **Optional UI instead:** double-click **Setup.exe**, pick an auto-detected launcher from the dropdown (or drag and drop / **Browse** to the folder), fix any flagged VODKA `xinput1_4.dll` conflict in one click if prompted, and click **Install mod** or **Update mod**. You can also test your Bluetooth DS4 speaker directly from Setup or remove the mod cleanly.
 4. Connect the Sony DS4 v2 over Bluetooth or USB, start the game and press **Home**. Set **Controller audio** to **ON**.
 
-Setup uses a sunset/palm, pink/cyan and dark-purple visual theme. It is optional: manual installation remains fully supported. The installer verifies hashes, backs up replaced mod files and preserves settings and other mods. It does not install drivers or change the Windows default output. See [Installation](docs/INSTALLATION.md) for details.
+Setup uses a translucent Leonida / Vice Beach sunset glass theme. It is optional: manual installation remains fully supported. The installer verifies hashes, backs up replaced mod files and preserves settings and other mods. It does not install drivers or change the Windows default output. See [Installation](docs/INSTALLATION.md) for details.
 
 ![Optional setup UI, rendered with a sample folder](docs/images/setup.png)
 
-The alpha.2 package adds this optional UI; the radio engine remains the tested alpha.1 engine.
+The **v0.8.0-alpha.1** release adds VODKA launcher support and conflict detection, direct C++ autostart without PowerShell, a ~84% smaller trimmed receiver binary, a unique `.text` signature hook fallback, experimental direct USB DS4 support, and the redesigned `Setup.exe`.
 
 ## Features
 
 - Police radio on the DS4 speaker; other game sounds stay on the normal output.
 - DS4Windows closed + Bluetooth: dedicated native HID/SBC Bluetooth receiver.
-- DS4Windows closed + USB: direct physical USB DS4 speaker routing over WASAPI (`audioBackend: "auto"` or `"usb"`).
+- DS4Windows closed + USB: direct physical USB DS4 speaker routing over WASAPI (`audioBackend: "auto"` or `"usb"`, experimental).
 - DS4Windows open: its verified per-controller virtual audio output.
 - **Controller audio OFF:** scanner on the normal output, even with a connected DS4.
 - Automatic receiver startup, live volume, connection monitoring and debug information.
@@ -38,6 +38,8 @@ The name is launcher-neutral. Compatibility depends on the recomp build, mixer, 
 | --- | --- |
 | Windows x64; original Sony DS4 v2 `054C:09CC`; Bluetooth | Tested locally |
 | Recomp build `1794606036`, LarpCity 1.3.0, ViceHook 0.3.2 | Tested combination |
+| Recomp build `1794606036`, VODKA, ViceHook 0.3.2 (Bluetooth) | Tested locally (direct native startup and live scanner routing verified) |
+| Physical DS4 v2 over USB (direct WASAPI + HID `0x05`) | Experimental (unit-tested; in-game hardware verification pending) |
 | Native Bluetooth radio | Heard on the controller; source-driven pacing improved initial stutter |
 | DS4Windows 5.0.96, `ViiperDS4`, `LARP-DS4-NativeTouch`, reference transport | User confirmed game controls and police radio with DS4Windows open |
 | Other launchers, builds, loaders or DS4Windows versions | **Untested** |
