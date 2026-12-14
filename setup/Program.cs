@@ -68,25 +68,33 @@ namespace PoliceRadioSetup {
         public Color SpecularColor=Color.FromArgb(34,255,255,255);
         public float Radius=12f;
         public GlassCard() {
-            SetStyle(ControlStyles.SupportsTransparentBackColor|ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);
-            BackColor=Color.Transparent;
+            SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);
+            BackColor=Color.FromArgb(14,10,28);
         }
-        protected override void OnPaint(PaintEventArgs e) {
+        protected override void OnPaintBackground(PaintEventArgs e) {
+            var form=FindForm() as SetupForm;
+            if(form!=null)form.PaintSurfaceBehind(e.Graphics,this);
+            else using(var bg=new SolidBrush(BackColor))e.Graphics.FillRectangle(bg,ClientRectangle);
+
             e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
             var rect=new RectangleF(0.5f,0.5f,Width-1.5f,Height-1.5f);
-            using(var fill=new SolidBrush(FillColor))GdiExtensions.FillRounded(e.Graphics,fill,rect,Radius);
-            if(SpecularColor.A>0) {
-                using(var clip=GdiExtensions.RoundedRect(rect,Radius)) {
-                    var state=e.Graphics.Save();
-                    e.Graphics.SetClip(clip);
-                    using(var spec=new LinearGradientBrush(new RectangleF(0,0,Width,Math.Min(26,Height)),SpecularColor,Color.FromArgb(0,255,255,255),90f)) {
-                        e.Graphics.FillRectangle(spec,0,0,Width,Math.Min(26,Height));
+            if(Radius>0f) {
+                using(var fill=new SolidBrush(FillColor))GdiExtensions.FillRounded(e.Graphics,fill,rect,Radius);
+                if(SpecularColor.A>0) {
+                    using(var clip=GdiExtensions.RoundedRect(rect,Radius)) {
+                        var state=e.Graphics.Save();
+                        e.Graphics.SetClip(clip);
+                        using(var spec=new LinearGradientBrush(new RectangleF(0,0,Width,Math.Min(26,Height)),SpecularColor,Color.FromArgb(0,255,255,255),90f)) {
+                            e.Graphics.FillRectangle(spec,0,0,Width,Math.Min(26,Height));
+                        }
+                        e.Graphics.Restore(state);
                     }
-                    e.Graphics.Restore(state);
                 }
+                using(var border=new Pen(BorderColor,1f))GdiExtensions.DrawRounded(e.Graphics,border,rect,Radius);
+            } else {
+                using(var fill=new SolidBrush(FillColor))e.Graphics.FillRectangle(fill,ClientRectangle);
+                using(var border=new Pen(BorderColor,1f))e.Graphics.DrawLine(border,0,0,Width,0);
             }
-            using(var border=new Pen(BorderColor,1f))GdiExtensions.DrawRounded(e.Graphics,border,rect,Radius);
-            base.OnPaint(e);
         }
     }
 
@@ -94,25 +102,33 @@ namespace PoliceRadioSetup {
         public Color FillColor=Color.FromArgb(225,13,9,27);
         public Color BorderColor=Color.FromArgb(88,164,132,205);
         public InputWell() {
-            SetStyle(ControlStyles.SupportsTransparentBackColor|ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);
-            BackColor=Color.Transparent;
+            SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);
+            BackColor=Color.FromArgb(13,9,27);
         }
-        protected override void OnPaint(PaintEventArgs e) {
+        protected override void OnPaintBackground(PaintEventArgs e) {
+            var form=FindForm() as SetupForm;
+            if(form!=null)form.PaintSurfaceBehind(e.Graphics,this);
+            else using(var bg=new SolidBrush(BackColor))e.Graphics.FillRectangle(bg,ClientRectangle);
+
             e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
             var rect=new RectangleF(0.5f,0.5f,Width-1.5f,Height-1.5f);
             using(var fill=new SolidBrush(FillColor))GdiExtensions.FillRounded(e.Graphics,fill,rect,8f);
             using(var border=new Pen(BorderColor,1f))GdiExtensions.DrawRounded(e.Graphics,border,rect,8f);
-            base.OnPaint(e);
         }
     }
 
     sealed class AccentStrip:Control {
         public Color BarColor=Color.FromArgb(131,233,217);
         public AccentStrip() {
-            SetStyle(ControlStyles.SupportsTransparentBackColor|ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);
-            BackColor=Color.Transparent;
+            SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);
+            BackColor=Color.FromArgb(14,10,28);
         }
+        protected override void OnPaintBackground(PaintEventArgs e) {}
         protected override void OnPaint(PaintEventArgs e) {
+            var form=FindForm() as SetupForm;
+            if(form!=null)form.PaintSurfaceBehind(e.Graphics,this);
+            else using(var bg=new SolidBrush(BackColor))e.Graphics.FillRectangle(bg,ClientRectangle);
+
             e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
             using(var glow=new SolidBrush(Color.FromArgb(70,BarColor)))GdiExtensions.FillRounded(e.Graphics,glow,new RectangleF(0,0,Width,Height),3f);
             using(var core=new SolidBrush(BarColor))GdiExtensions.FillRounded(e.Graphics,core,new RectangleF(1.5f,2f,Width-3f,Height-4f),2f);
@@ -124,17 +140,22 @@ namespace PoliceRadioSetup {
         public Color BorderColor=Color.FromArgb(110,184,173,204);
         public Color InkColor=Color.FromArgb(228,220,245);
         public LauncherBadge() {
-            SetStyle(ControlStyles.SupportsTransparentBackColor|ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);
-            BackColor=Color.Transparent;
+            SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);
+            BackColor=Color.FromArgb(14,10,28);
             Font=new Font("Segoe UI Semibold",8.2f);
         }
+        protected override void OnPaintBackground(PaintEventArgs e) {}
         protected override void OnPaint(PaintEventArgs e) {
+            var form=FindForm() as SetupForm;
+            if(form!=null)form.PaintSurfaceBehind(e.Graphics,this);
+            else using(var bg=new SolidBrush(BackColor))e.Graphics.FillRectangle(bg,ClientRectangle);
+
             e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
             e.Graphics.TextRenderingHint=TextRenderingHint.ClearTypeGridFit;
             var rect=new RectangleF(0.5f,0.5f,Width-1.5f,Height-1.5f);
             using(var fill=new SolidBrush(FillColor))GdiExtensions.FillRounded(e.Graphics,fill,rect,Height/2f-1f);
             using(var border=new Pen(BorderColor,1f))GdiExtensions.DrawRounded(e.Graphics,border,rect,Height/2f-1f);
-            TextRenderer.DrawText(e.Graphics,Text,Font,ClientRectangle,InkColor,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine);
+            TextRenderer.DrawText(e.Graphics,Text,Font,ClientRectangle,InkColor,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix);
         }
     }
 
@@ -145,11 +166,12 @@ namespace PoliceRadioSetup {
         readonly Timer anim=new Timer();
         public int Value {
             get { return val; }
-            set { val=Math.Max(0,Math.Min(100,value));Invalidate(); }
+            set { if(val==value)return; val=Math.Max(0,Math.Min(100,value));Invalidate(); }
         }
         public bool Marquee {
             get { return marquee; }
             set {
+                if(marquee==value)return;
                 marquee=value;
                 if(marquee) { marqueePos=-0.3f; anim.Start(); }
                 else anim.Stop();
@@ -157,8 +179,8 @@ namespace PoliceRadioSetup {
             }
         }
         public NeonProgressBar() {
-            SetStyle(ControlStyles.SupportsTransparentBackColor|ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);
-            BackColor=Color.Transparent;
+            SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);
+            BackColor=Color.FromArgb(14,10,28);
             anim.Interval=25;
             anim.Tick+=delegate {
                 marqueePos+=0.025f;
@@ -166,7 +188,12 @@ namespace PoliceRadioSetup {
                 Invalidate();
             };
         }
+        protected override void OnPaintBackground(PaintEventArgs e) {}
         protected override void OnPaint(PaintEventArgs e) {
+            var form=FindForm() as SetupForm;
+            if(form!=null)form.PaintSurfaceBehind(e.Graphics,this);
+            else using(var bg=new SolidBrush(BackColor))e.Graphics.FillRectangle(bg,ClientRectangle);
+
             e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
             var track=new RectangleF(0.5f,0.5f,Width-1.5f,Height-1.5f);
             using(var bg=new SolidBrush(Color.FromArgb(115,12,8,26)))GdiExtensions.FillRounded(e.Graphics,bg,track,Height/2f);
@@ -207,25 +234,30 @@ namespace PoliceRadioSetup {
         bool hover,pressed;
         public ViceButtonVariant Variant=ViceButtonVariant.Secondary;
         public ViceButton() {
-            SetStyle(ControlStyles.SupportsTransparentBackColor|ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);
-            BackColor=Color.Transparent;
+            SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);
+            BackColor=Color.FromArgb(14,10,28);
             FlatStyle=FlatStyle.Flat;
             Cursor=Cursors.Hand;
         }
+        protected override void OnPaintBackground(PaintEventArgs e) {}
         protected override void OnMouseEnter(EventArgs e){hover=true;Invalidate();base.OnMouseEnter(e);}
         protected override void OnMouseLeave(EventArgs e){hover=pressed=false;Invalidate();base.OnMouseLeave(e);}
         protected override void OnMouseDown(MouseEventArgs e){pressed=true;Invalidate();base.OnMouseDown(e);}
         protected override void OnMouseUp(MouseEventArgs e){pressed=false;Invalidate();base.OnMouseUp(e);}
         protected override void OnPaint(PaintEventArgs e) {
+            var form=FindForm() as SetupForm;
+            if(form!=null)form.PaintSurfaceBehind(e.Graphics,this);
+            else using(var bg=new SolidBrush(BackColor))e.Graphics.FillRectangle(bg,ClientRectangle);
+
             e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
             e.Graphics.TextRenderingHint=TextRenderingHint.ClearTypeGridFit;
             var rect=new RectangleF(1f,1f,Width-2.5f,Height-2.5f);
             Color ink;
             Color borderColor;
             if(!Enabled) {
-                using(var bg=new SolidBrush(Color.FromArgb(110,24,18,40)))GdiExtensions.FillRounded(e.Graphics,bg,rect,9f);
-                borderColor=Color.FromArgb(48,140,120,175);
-                ink=Color.FromArgb(128,116,150);
+                using(var bg=new SolidBrush(Color.FromArgb(115,24,18,40)))GdiExtensions.FillRounded(e.Graphics,bg,rect,9f);
+                borderColor=Color.FromArgb(54,140,120,175);
+                ink=Color.FromArgb(132,120,154);
             } else if(Variant==ViceButtonVariant.Primary) {
                 Color left=pressed?Color.FromArgb(230,65,135):hover?Color.FromArgb(255,98,168):Color.FromArgb(255,78,154);
                 Color right=pressed?Color.FromArgb(230,120,80):hover?Color.FromArgb(255,156,105):Color.FromArgb(255,138,91);
@@ -255,7 +287,7 @@ namespace PoliceRadioSetup {
                 ink=Color.FromArgb(238,228,250);
             }
             using(var border=new Pen(borderColor,1f))GdiExtensions.DrawRounded(e.Graphics,border,rect,9f);
-            TextRenderer.DrawText(e.Graphics,Text,Font,ClientRectangle,ink,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine);
+            TextRenderer.DrawText(e.Graphics,Text,Font,ClientRectangle,ink,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix);
             if(Focused&&Enabled)ControlPaint.DrawFocusRectangle(e.Graphics,Rectangle.Inflate(ClientRectangle,-6,-6),ink,Color.FromArgb(30,20,48));
         }
     }
@@ -265,16 +297,21 @@ namespace PoliceRadioSetup {
         bool hover,pressed;
         public WindowControlButton(bool close) {
             isClose=close;
-            SetStyle(ControlStyles.SupportsTransparentBackColor|ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);
-            BackColor=Color.Transparent;
+            SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);
+            BackColor=Color.FromArgb(26,14,48);
             Cursor=Cursors.Hand;
             Size=new Size(30,26);
         }
+        protected override void OnPaintBackground(PaintEventArgs e) {}
         protected override void OnMouseEnter(EventArgs e){hover=true;Invalidate();base.OnMouseEnter(e);}
         protected override void OnMouseLeave(EventArgs e){hover=pressed=false;Invalidate();base.OnMouseLeave(e);}
         protected override void OnMouseDown(MouseEventArgs e){pressed=true;Invalidate();base.OnMouseDown(e);}
         protected override void OnMouseUp(MouseEventArgs e){pressed=false;Invalidate();base.OnMouseUp(e);}
         protected override void OnPaint(PaintEventArgs e) {
+            var form=FindForm() as SetupForm;
+            if(form!=null)form.PaintSurfaceBehind(e.Graphics,this);
+            else using(var bg=new SolidBrush(BackColor))e.Graphics.FillRectangle(bg,ClientRectangle);
+
             e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
             var rect=new RectangleF(0.5f,0.5f,Width-1.5f,Height-1.5f);
             Color fill=hover
@@ -319,6 +356,7 @@ namespace PoliceRadioSetup {
         readonly GlassCard footer=new GlassCard();
         readonly WindowControlButton minBtn=new WindowControlButton(false),closeBtn=new WindowControlButton(true);
         readonly Timer refresh=new Timer();
+        Bitmap backdropCache;
         bool busy,hasResult;
 
         readonly Color ink=Color.FromArgb(244,238,255),accent=Color.FromArgb(255,104,176);
@@ -493,17 +531,69 @@ namespace PoliceRadioSetup {
             NativeWindowTheme.Apply(Handle);
         }
 
+        protected override void OnResize(EventArgs e) {
+            base.OnResize(e);
+            if(backdropCache!=null) { backdropCache.Dispose(); backdropCache=null; }
+        }
+
+        void EnsureBackdrop() {
+            int w=Math.Max(1,ClientSize.Width);
+            int h=Math.Max(1,ClientSize.Height);
+            if(backdropCache!=null&&backdropCache.Width==w&&backdropCache.Height==h)return;
+            if(backdropCache!=null)backdropCache.Dispose();
+            backdropCache=new Bitmap(w,h,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+            using(var g=Graphics.FromImage(backdropCache)) {
+                RenderBackdrop(g,w,h);
+            }
+        }
+
+        public void PaintSurfaceBehind(Graphics g,Control child) {
+            EnsureBackdrop();
+            int ox=0,oy=0;
+            Control cur=child;
+            GlassCard parentCard=null;
+            InputWell parentWell=null;
+            while(cur!=null&&cur!=this) {
+                ox+=cur.Left;
+                oy+=cur.Top;
+                cur=cur.Parent;
+                if(cur is InputWell&&parentWell==null)parentWell=cur as InputWell;
+                if(cur is GlassCard&&parentCard==null)parentCard=cur as GlassCard;
+            }
+            var dest=new Rectangle(0,0,child.Width,child.Height);
+            var src=new Rectangle(ox,oy,child.Width,child.Height);
+            g.DrawImage(backdropCache,dest,src,GraphicsUnit.Pixel);
+            if(parentCard!=null) {
+                using(var cardFill=new SolidBrush(parentCard.FillColor))g.FillRectangle(cardFill,dest);
+                Color specColor=parentCard.SpecularColor;
+                if(parentCard.Radius>0f&&specColor.A>0) {
+                    int relTop=child.Parent==parentCard?child.Top:(child.Top+(child.Parent!=null?child.Parent.Top:0));
+                    int specH=Math.Min(26,parentCard.Height)-relTop;
+                    if(specH>0) {
+                        using(var spec=new LinearGradientBrush(new RectangleF(0,-relTop,child.Width,Math.Min(26,parentCard.Height)),specColor,Color.FromArgb(0,255,255,255),90f)) {
+                            g.FillRectangle(spec,0,0,child.Width,specH);
+                        }
+                    }
+                }
+            }
+            if(parentWell!=null) {
+                using(var wellFill=new SolidBrush(parentWell.FillColor))g.FillRectangle(wellFill,dest);
+            }
+        }
+
         protected override void OnPaintBackground(PaintEventArgs e) {
-            var g=e.Graphics;
+            EnsureBackdrop();
+            e.Graphics.DrawImageUnscaled(backdropCache,0,0);
+        }
+
+        static void RenderBackdrop(Graphics g,int width,int height) {
             g.SmoothingMode=SmoothingMode.AntiAlias;
             g.TextRenderingHint=TextRenderingHint.ClearTypeGridFit;
 
-            // 1. Midnight Leonida background
-            var fullRect=new Rectangle(0,0,Width,Height);
+            var fullRect=new Rectangle(0,0,width,height);
             using(var skyBg=new LinearGradientBrush(fullRect,Color.FromArgb(26,14,48),Color.FromArgb(10,8,22),90f)) {
                 g.FillRectangle(skyBg,fullRect);
             }
-            // Ambient alpha radial glows
             using(var pinkGlow=new GraphicsPath()) {
                 pinkGlow.AddEllipse(-120,120,480,420);
                 using(var pgb=new PathGradientBrush(pinkGlow)) {
@@ -513,7 +603,7 @@ namespace PoliceRadioSetup {
                 }
             }
             using(var cyanGlow=new GraphicsPath()) {
-                cyanGlow.AddEllipse(Width-380,Height-360,520,460);
+                cyanGlow.AddEllipse(width-380,height-360,520,460);
                 using(var cgb=new PathGradientBrush(cyanGlow)) {
                     cgb.CenterColor=Color.FromArgb(28,55,228,215);
                     cgb.SurroundColors=new[]{Color.FromArgb(0,55,228,215)};
@@ -521,8 +611,7 @@ namespace PoliceRadioSetup {
                 }
             }
 
-            // 2. Vice Beach / GTA VI Sunset Header
-            var headerRect=new RectangleF(0,0,Width,HeaderHeight);
+            var headerRect=new RectangleF(0,0,width,HeaderHeight);
             using(var sunset=new LinearGradientBrush(headerRect,Color.FromArgb(46,16,74),Color.FromArgb(255,134,108),90f)) {
                 var blend=new ColorBlend(5);
                 blend.Colors=new[]{
@@ -536,17 +625,14 @@ namespace PoliceRadioSetup {
                 sunset.InterpolationColors=blend;
                 g.FillRectangle(sunset,headerRect);
             }
-            // Right-side tropical cyan sky wash
-            using(var aquaWash=new LinearGradientBrush(new RectangleF(Width*0.32f,0,Width*0.68f,HeaderHeight),Color.FromArgb(0,72,226,214),Color.FromArgb(115,82,235,222),16f)) {
-                g.FillRectangle(aquaWash,Width*0.32f,0,Width*0.68f,HeaderHeight);
+            using(var aquaWash=new LinearGradientBrush(new RectangleF(width*0.32f,0,width*0.68f,HeaderHeight),Color.FromArgb(0,72,226,214),Color.FromArgb(115,82,235,222),16f)) {
+                g.FillRectangle(aquaWash,width*0.32f,0,width*0.68f,HeaderHeight);
             }
 
-            // Soft pastel cloud ribbons
             using(var c1=new SolidBrush(Color.FromArgb(36,255,215,235)))GdiExtensions.FillRounded(g,c1,new RectangleF(240,36,190,14),7f);
             using(var c2=new SolidBrush(Color.FromArgb(28,170,250,244)))GdiExtensions.FillRounded(g,c2,new RectangleF(370,64,220,11),5.5f);
             using(var c3=new SolidBrush(Color.FromArgb(26,255,220,175)))GdiExtensions.FillRounded(g,c3,new RectangleF(40,126,260,12),6f);
 
-            // Retro-modern glowing Vice sun
             float sunX=568f,sunY=20f,sunD=132f;
             using(var haloPath=new GraphicsPath()) {
                 haloPath.AddEllipse(sunX-44f,sunY-40f,sunD+88f,sunD+88f);
@@ -559,14 +645,12 @@ namespace PoliceRadioSetup {
             using(var sunBrush=new LinearGradientBrush(new RectangleF(sunX,sunY,sunD,sunD),Color.FromArgb(235,255,232,145),Color.FromArgb(225,255,96,158),90f)) {
                 g.FillEllipse(sunBrush,sunX,sunY,sunD,sunD);
             }
-            // Subtle horizon scan slices in lower half of sun
             using(var slice=new SolidBrush(Color.FromArgb(65,165,68,125))) {
                 g.FillRectangle(slice,sunX+6f,sunY+92f,sunD-12f,3f);
                 g.FillRectangle(slice,sunX+12f,sunY+104f,sunD-24f,4f);
                 g.FillRectangle(slice,sunX+22f,sunY+116f,sunD-44f,5f);
             }
 
-            // Distant & midground Miami/Leonida skyline
             int[] farTowers=new[]{430,20,46, 458,24,58, 490,18,42, 514,28,68, 550,22,50, 580,26,74, 614,20,46, 642,30,62, 680,22,52, 712,26,64, 746,28,48};
             using(var farBrush=new SolidBrush(Color.FromArgb(88,52,28,84))) {
                 for(int i=0;i<farTowers.Length;i+=3) {
@@ -591,28 +675,27 @@ namespace PoliceRadioSetup {
                 }
             }
 
-            // Ocean shimmer strip + sun reflections + smooth fade into body
-            using(var ocean=new LinearGradientBrush(new RectangleF(0,142,Width,34),Color.FromArgb(180,38,18,68),Color.FromArgb(255,22,12,42),90f)) {
-                g.FillRectangle(ocean,0,142,Width,34);
+            using(var ocean=new LinearGradientBrush(new RectangleF(0,142,width,34),Color.FromArgb(180,38,18,68),Color.FromArgb(255,22,12,42),90f)) {
+                g.FillRectangle(ocean,0,142,width,34);
             }
             using(var refLine=new SolidBrush(Color.FromArgb(75,255,180,140))) {
                 g.FillRectangle(refLine,592,146,84,2f);
                 g.FillRectangle(refLine,604,151,60,2f);
                 g.FillRectangle(refLine,616,156,36,2f);
             }
-            using(var fadeOut=new LinearGradientBrush(new RectangleF(0,146,Width,34),Color.FromArgb(0,14,10,28),Color.FromArgb(255,14,10,28),90f)) {
-                g.FillRectangle(fadeOut,0,146,Width,34);
+            using(var fadeOut=new LinearGradientBrush(new RectangleF(0,146,width,34),Color.FromArgb(0,14,10,28),Color.FromArgb(255,14,10,28),90f)) {
+                g.FillRectangle(fadeOut,0,146,width,34);
             }
 
-            // Detailed layered palm silhouettes
             DrawPalm(g,710f,56f,0.96f,Color.FromArgb(215,24,12,42));
             DrawPalm(g,658f,90f,0.66f,Color.FromArgb(165,32,16,54));
 
-            // Header badge + neon title + subtitle
             var pillRect=new RectangleF(28,20,296,24);
             using(var pillBg=new SolidBrush(Color.FromArgb(140,22,12,42)))GdiExtensions.FillRounded(g,pillBg,pillRect,12f);
             using(var pillPen=new Pen(Color.FromArgb(145,92,238,225),1f))GdiExtensions.DrawRounded(g,pillPen,pillRect,12f);
-            TextRenderer.DrawText(g,"v0.8.0-alpha.1  •  LARP / VODKA / VICEHOOK",new Font("Segoe UI Semibold",8f),Rectangle.Round(pillRect),Color.FromArgb(168,248,242),TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine);
+            using(var pillFont=new Font("Segoe UI Semibold",8f)) {
+                TextRenderer.DrawText(g,"v0.8.0-alpha.1  •  LARP / VODKA / VICEHOOK",pillFont,Rectangle.Round(pillRect),Color.FromArgb(168,248,242),TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix);
+            }
 
             using(var titleFont=new Font("Impact",31f)) {
                 g.DrawString("POLICE RADIO DS4",titleFont,new SolidBrush(Color.FromArgb(130,22,10,42)),29f,53f);
@@ -625,9 +708,8 @@ namespace PoliceRadioSetup {
                 g.DrawString("DUALSHOCK 4 SCANNER AUDIO  •  BLUETOOTH & USB",subFont,new SolidBrush(Color.FromArgb(225,245,222,248)),30f,112f);
             }
 
-            // Crisp outer window border
             using(var framePen=new Pen(Color.FromArgb(95,255,134,196),1f)) {
-                g.DrawRectangle(framePen,0.5f,0.5f,Width-1f,Height-1f);
+                g.DrawRectangle(framePen,0.5f,0.5f,width-1f,height-1f);
             }
         }
 
@@ -649,10 +731,11 @@ namespace PoliceRadioSetup {
         }
 
         void SetDetailsExpanded(bool expanded) {
+            if(detailsCard.Visible==expanded)return;
             detailsCard.Visible=expanded;
             detailToggle.Text=expanded?"- Hide details":"+ Show details";
             ClientSize=new Size(Width,expanded?ExpandedHeight:CompactHeight);
-            Invalidate();
+            Invalidate(true);
         }
 
         void PopulateDiscoveredFolders() {
@@ -673,45 +756,55 @@ namespace PoliceRadioSetup {
         }
 
         void UpdateBadge(FolderInspection inspection) {
+            string text;Color fill,border,inkCol;
             if(!inspection.Valid) {
-                badge.Text="SELECT FOLDER";
-                badge.FillColor=Color.FromArgb(120,38,28,68);
-                badge.BorderColor=Color.FromArgb(90,184,173,204);
-                badge.InkColor=muted;
+                text="SELECT FOLDER";
+                fill=Color.FromArgb(120,38,28,68);
+                border=Color.FromArgb(90,184,173,204);
+                inkCol=muted;
             } else if(inspection.LauncherKind=="VODKA") {
-                badge.Text="VODKA DETECTED";
-                badge.FillColor=Color.FromArgb(145,18,52,66);
-                badge.BorderColor=Color.FromArgb(180,68,236,222);
-                badge.InkColor=Color.FromArgb(172,252,245);
+                text="VODKA DETECTED";
+                fill=Color.FromArgb(145,18,52,66);
+                border=Color.FromArgb(180,68,236,222);
+                inkCol=Color.FromArgb(172,252,245);
             } else if(inspection.LauncherKind=="LARP") {
-                badge.Text="LARP DETECTED";
-                badge.FillColor=Color.FromArgb(145,68,24,62);
-                badge.BorderColor=Color.FromArgb(190,255,116,184);
-                badge.InkColor=Color.FromArgb(255,204,232);
+                text="LARP DETECTED";
+                fill=Color.FromArgb(145,68,24,62);
+                border=Color.FromArgb(190,255,116,184);
+                inkCol=Color.FromArgb(255,204,232);
             } else {
-                badge.Text="VICEHOOK READY";
-                badge.FillColor=Color.FromArgb(145,42,28,74);
-                badge.BorderColor=Color.FromArgb(165,172,135,255);
-                badge.InkColor=Color.FromArgb(228,214,255);
+                text="VICEHOOK READY";
+                fill=Color.FromArgb(145,42,28,74);
+                border=Color.FromArgb(165,172,135,255);
+                inkCol=Color.FromArgb(228,214,255);
             }
+            if(badge.Text==text&&badge.FillColor==fill&&badge.BorderColor==border&&badge.InkColor==inkCol)return;
+            badge.Text=text;badge.FillColor=fill;badge.BorderColor=border;badge.InkColor=inkCol;
             badge.Invalidate();
         }
 
         void ShowStatus(string message,Color color,Color accentColor) {
-            status.Text=message;
-            status.ForeColor=color;
-            statusAccent.BarColor=accentColor;
-            statusAccent.Invalidate();
+            if(status.Text!=message)status.Text=message;
+            if(status.ForeColor!=color)status.ForeColor=color;
+            if(statusAccent.BarColor!=accentColor) {
+                statusAccent.BarColor=accentColor;
+                statusAccent.Invalidate();
+            }
         }
 
         void RefreshState() {
             var inspection=InstallerEngine.Inspect(folder.Text);
-            install.Text=inspection.Installed?"Update mod":"Install mod";
-            install.Enabled=!busy&&inspection.Valid&&inspection.HasLoader;
-            remove.Enabled=!busy&&inspection.Valid&&inspection.Installed;
-            fixVodka.Enabled=!busy&&!String.IsNullOrEmpty(inspection.VodkaXInputConflictPath);
-            testSpeaker.Enabled=!busy;
-            browse.Enabled=folder.Enabled=!busy;
+            string installLabel=inspection.Installed?"Update mod":"Install mod";
+            if(install.Text!=installLabel)install.Text=installLabel;
+            bool canInstall=!busy&&inspection.Valid&&inspection.HasLoader;
+            bool canRemove=!busy&&inspection.Valid&&inspection.Installed;
+            bool canFix=!busy&&!String.IsNullOrEmpty(inspection.VodkaXInputConflictPath);
+            if(install.Enabled!=canInstall)install.Enabled=canInstall;
+            if(remove.Enabled!=canRemove)remove.Enabled=canRemove;
+            if(fixVodka.Enabled!=canFix)fixVodka.Enabled=canFix;
+            if(testSpeaker.Enabled!=!busy)testSpeaker.Enabled=!busy;
+            if(browse.Enabled!=!busy)browse.Enabled=!busy;
+            if(folder.Enabled!=!busy)folder.Enabled=!busy;
             UpdateBadge(inspection);
             if(!hasResult&&!busy) {
                 if(!String.IsNullOrEmpty(inspection.Warning)) {
@@ -797,7 +890,14 @@ namespace PoliceRadioSetup {
             Hide();
         }
 
-        protected override void Dispose(bool disposing){if(disposing){refresh.Dispose();folderMenu.Dispose();}base.Dispose(disposing);}
+        protected override void Dispose(bool disposing) {
+            if(disposing) {
+                refresh.Dispose();
+                folderMenu.Dispose();
+                if(backdropCache!=null) { backdropCache.Dispose(); backdropCache=null; }
+            }
+            base.Dispose(disposing);
+        }
     }
 
     sealed class DarkMenuRenderer:ToolStripProfessionalRenderer {
