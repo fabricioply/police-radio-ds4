@@ -43,4 +43,31 @@ float render_sample(float value, float gain) {
 bool supported_layout(uint32_t version, const unsigned char* prologue) {
     return version==1794606036 && prologue && std::memcmp(prologue,kSendPrologue.data(),kSendPrologue.size())==0;
 }
+unsigned char* find_unique_signature(unsigned char* region, size_t size, std::span<const unsigned char> pattern) {
+    if (!region || pattern.empty() || size < pattern.size()) return nullptr;
+    unsigned char* match = nullptr;
+    const size_t limit = size - pattern.size();
+    for (size_t offset = 0; offset <= limit; ++offset) {
+        if (std::memcmp(region + offset, pattern.data(), pattern.size()) == 0) {
+            if (match != nullptr) return nullptr;
+            match = region + offset;
+        }
+    }
+    return match;
+}
+unsigned char* find_send_step_by_signature(unsigned char* image_base) {
+    if (!image_base) return nullptr;
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(image_base);
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew <= 0 || dos->e_lfanew > 0x10000) return nullptr;
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(image_base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE || nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC) return nullptr;
+    const auto* section = IMAGE_FIRST_SECTION(nt);
+    for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i) {
+        if (std::memcmp(section[i].Name, ".text", 5) == 0 && (section[i].Characteristics & IMAGE_SCN_MEM_EXECUTE) != 0) {
+            const size_t span = section[i].Misc.VirtualSize ? section[i].Misc.VirtualSize : section[i].SizeOfRawData;
+            return find_unique_signature(image_base + section[i].VirtualAddress, span, kSendSignature);
+        }
+    }
+    return nullptr;
+}
 }

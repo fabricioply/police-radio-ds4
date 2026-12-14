@@ -8,7 +8,7 @@ bool route_still_matches(const DiscoverySample& sample,const RouteDecision& targ
 DiscoverySnapshot collect_discovery_snapshot();
 class DiscoveryMonitor {
 public:
-    explicit DiscoveryMonitor(std::optional<unsigned> preferred_slot);
+    explicit DiscoveryMonitor(std::optional<unsigned> preferred_slot, bool usb_direct = false);
     ~DiscoveryMonitor();
     DiscoverySample latest()const;
     bool matches_current(const RouteDecision& target)const;

@@ -3,7 +3,15 @@
 #include <string>
 #include <cstdint>
 namespace ds4::radio {
-struct Preferences { int volume=50; bool autostart=true; std::string endpoint; bool controller_speaker=true; };
+struct Preferences {
+    int volume=50;
+    bool autostart=true;
+    std::string endpoint;
+    bool controller_speaker=true;
+    std::string audio_backend="auto";
+    std::string detection_mode="auto";
+    int controller_slot=0;
+};
 Preferences load_preferences(const std::filesystem::path& file);
 void save_preferences(const std::filesystem::path& file,const Preferences& preferences);
 enum class MenuAction { Toggle, Close, Next, Previous, Increase, Decrease, Activate };
@@ -24,6 +32,7 @@ struct MenuDebug {
     long detection_slot=0,detection_transport=0;
     bool native_audio=false;
     bool controller_speaker=true;
+    long backend_mode=0;
 };
 std::string route_status(const MenuDebug& debug);
 struct DrawApi {

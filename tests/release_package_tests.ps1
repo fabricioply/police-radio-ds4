@@ -4,7 +4,7 @@ $fixture=Join-Path ([IO.Path]::GetTempPath()) ('PoliceRadioDS4-release-test-'+[g
 $null=New-Item -ItemType Directory -Path $fixture
 try {
     & (Join-Path $project 'tools\build-release.ps1') -OutputDirectory $fixture -SkipArchive|Out-Null
-    $package=Join-Path $fixture 'police-radio-ds4-v0.7.0-alpha.3-win-x64'
+    $package=Join-Path $fixture 'police-radio-ds4-v0.8.0-alpha.1-win-x64'
     if(-not(Test-Path -LiteralPath (Join-Path $package 'Setup.exe'))){throw 'Optional graphical installer is missing.'}
     & (Join-Path $project 'build\Setup.Tests.exe') --release-package $package
     if($LASTEXITCODE-ne0){throw 'GUI engine failed the full release install/update/remove round trip.'}
@@ -40,6 +40,46 @@ try {
         if(@(Get-RadioHosts (Join-Path $fixture 'other') -PluginOnly -GamePid $PID).Count){throw 'Different installation matched this host.'}
     } finally { $null=[RadioModuleFixture]::FreeLibrary($handle) }
     Write-Output 'PASS host discovery: actual PID, manual exact module path, unrelated installation rejected.'
+
+    $shadowHost=Join-Path $fixture 'shadow-host'
+    $shadowMods=Join-Path $shadowHost 'mods'
+    $shadowTemp=Join-Path $fixture 'shadow-temp'
+    $null=New-Item -ItemType Directory -Path $shadowMods,$shadowTemp -Force
+    $vhCopy=Join-Path $shadowMods 'ViceHook.dll'
+    $asiCopy=Join-Path $shadowTemp 'PoliceRadioDS4.asi'
+    Copy-Item -LiteralPath (Join-Path $env:WINDIR 'System32\msimg32.dll') -Destination $vhCopy
+    Copy-Item -LiteralPath (Join-Path $env:WINDIR 'System32\version.dll') -Destination $asiCopy
+    $hVh=[RadioModuleFixture]::LoadLibrary($vhCopy)
+    $hAsi=[RadioModuleFixture]::LoadLibrary($asiCopy)
+    if($hVh -eq [IntPtr]::Zero -or $hAsi -eq [IntPtr]::Zero){throw 'Cannot load shadow-copy test modules.'}
+    try {
+        if(@(Get-RadioHosts $shadowMods -PluginOnly -GamePid $PID).Count -ne 1){throw 'Shadow-copied plugin host was not matched via ViceHook.dll directory.'}
+        if(@(Get-RadioHosts (Join-Path $fixture 'other') -PluginOnly -GamePid $PID).Count){throw 'Unrelated installation matched shadow-copied plugin.'}
+    } finally {
+        if($hAsi -ne [IntPtr]::Zero){$null=[RadioModuleFixture]::FreeLibrary($hAsi)}
+        if($hVh -ne [IntPtr]::Zero){$null=[RadioModuleFixture]::FreeLibrary($hVh)}
+    }
+    Write-Output 'PASS shadow-copy host discovery: matches via ViceHook.dll folder and rejects unrelated paths.'
+
+    $vodkaDir=Join-Path $fixture 'vodka-test'
+    $null=New-Item -ItemType Directory -Path (Join-Path $vodkaDir 'mods') -Force
+    Set-Content -LiteralPath (Join-Path $vodkaDir 'vodka.exe') -Value 'fixture only'
+    Set-Content -LiteralPath (Join-Path $vodkaDir 'mods\ViceHook.dll') -Value 'loader fixture'
+    [IO.File]::WriteAllBytes((Join-Path $vodkaDir 'xinput1_4.dll'),[Text.Encoding]::Unicode.GetBytes('ViceHook.dll'))
+    $vodkaOutput=(& $installer -GameRoot $vodkaDir | Out-String)
+    if($vodkaOutput -notmatch 'Detected target: VODKA' -or $vodkaOutput -notmatch 'WARNING: Conflicting ViceHook xinput1_4\.dll'){
+        throw "VODKA install did not report target or xinput1_4.dll conflict warning: $vodkaOutput"
+    }
+    & (Join-Path $package 'Uninstall.ps1') -GameRoot $vodkaDir|Out-Null
+
+    $parentMods=Join-Path $fixture 'parent-escape'
+    $nestedVodka=Join-Path $parentMods 'vodka'
+    $null=New-Item -ItemType Directory -Path (Join-Path $parentMods 'mods'),(Join-Path $nestedVodka 'mods') -Force
+    Set-Content -LiteralPath (Join-Path $parentMods 'mods\ViceHook.dll') -Value 'parent loader'
+    Set-Content -LiteralPath (Join-Path $nestedVodka 'vodka.exe') -Value 'fixture only'
+    $escaped=$false;try{Resolve-RadioLayout $nestedVodka|Out-Null}catch{$escaped=$true}
+    if(-not$escaped){throw 'Resolve-RadioLayout escaped past a launcher root without ViceHook.dll.'}
+    Write-Output 'PASS VODKA layout detection, xinput1_4.dll conflict warning, and launcher boundary enforcement.'
     $tampered=Join-Path $package 'mods\PoliceRadioDS4\Start-Radio.ps1'
     Add-Content -LiteralPath $tampered -Value '# tamper fixture'
     $refused=$false;try{& $installer -GameRoot $game|Out-Null}catch{$refused=$true}

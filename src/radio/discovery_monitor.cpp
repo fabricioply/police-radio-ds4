@@ -15,14 +15,21 @@ DiscoverySnapshot collect_discovery_snapshot() {
     }
     result.observation_completed=GetTickCount64();return result;
 }
-DiscoveryMonitor::DiscoveryMonitor(std::optional<unsigned> slot):worker_([this,slot](std::stop_token token){
+DiscoveryMonitor::DiscoveryMonitor(std::optional<unsigned> slot, bool usb_direct):worker_([this,slot,usb_direct](std::stop_token token){
     while(!token.stop_requested()) {
         DiscoverySample next;
         next.tick=GetTickCount64();
         try {
-            const auto snapshot=collect_discovery_snapshot();
-            next.tick=snapshot.observation_started;
-            next.route=discover_route(snapshot,slot);
+            if(usb_direct) {
+                const auto started=GetTickCount64();
+                const auto endpoints=enumerate_discovery_endpoints();
+                next.tick=started;
+                next.route=discover_physical_usb_route(endpoints);
+            } else {
+                const auto snapshot=collect_discovery_snapshot();
+                next.tick=snapshot.observation_started;
+                next.route=discover_route(snapshot,slot);
+            }
         }
         catch(const std::exception& error) {next.route.state=Decision::BackendUnavailable;next.route.reason=error.what();}
         {std::lock_guard guard(lock_);sample_=std::move(next);}
@@ -32,8 +39,13 @@ DiscoveryMonitor::DiscoveryMonitor(std::optional<unsigned> slot):worker_([this,s
 DiscoveryMonitor::~DiscoveryMonitor() {worker_.request_stop();if(worker_.joinable())worker_.join();}
 DiscoverySample DiscoveryMonitor::latest()const {std::lock_guard guard(lock_);return sample_;}
 bool route_still_matches(const DiscoverySample& sample,const RouteDecision& target,std::uint64_t now) {
-    return target.ready()&&!target.endpoint_id.empty()&&!target.input_identity.empty()&&target.usbip_port>0&&
-        sample.tick&&now>=sample.tick&&now-sample.tick<=kMaxSnapshotAgeMs&&sample.route.ready()&&
+    if(!target.ready()||target.endpoint_id.empty()||target.input_identity.empty()||
+       !sample.tick||now<sample.tick||now-sample.tick>kMaxSnapshotAgeMs||!sample.route.ready()) return false;
+    if(target.transport==Transport::Usb&&target.usbip_port==0) {
+        return sample.route.transport==Transport::Usb&&sample.route.endpoint_id==target.endpoint_id&&
+               sample.route.input_identity==target.input_identity;
+    }
+    return target.usbip_port>0&&
         sample.route.slot==target.slot&&sample.route.endpoint_id==target.endpoint_id&&
         sample.route.usbip_port==target.usbip_port&&sample.route.input_identity==target.input_identity;
 }

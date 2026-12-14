@@ -2,20 +2,25 @@
 
 ## Compatibility
 
-Tested: Windows x64, Sony DS4 v2 over Bluetooth, recomp build1794606036 through LarpCity1.3.0, ViceHook0.3.2. **Other launchers have not been tested.** No executable name is required. This is an example layout; `plugins` or a directly selected loader folder can also be used:
+Tested: Windows x64, Sony DS4 v2 over Bluetooth, recomp build1794606036 through LarpCity1.3.0, ViceHook0.3.2. Both **LARP** and **VODKA** layouts are supported by the installer and runtime:
 
 ```text
-YourRecomp/
-  bin/YourRuntime.exe
+LARP/
+  bin/larp.exe
+  bin/xinput1_4.dll
   mods/ViceHook.dll
+
+VODKA/
+  vodka.exe
+  mods/ViceHook.dll      (do NOT put ViceHook's xinput1_4.dll beside vodka.exe)
 ```
 
-Install the compatible loader separately. This release contains no game, recomp, loader or driver files.
+Install the compatible loader separately. This release contains no game, recomp, loader or driver files. On **VODKA**, `vodka.exe` loads `mods/ViceHook.dll` natively without `xinput1_4.dll`; if an older ViceHook `xinput1_4.dll` proxy is present beside `vodka.exe`, remove or rename it so `ViceHook.dll` is not loaded twice.
 
 ## Compiled release
 
 1. Download the Windows x64 ZIP and `SHA256SUMS.txt` from [Releases](https://github.com/fabricioply/police-radio-ds4/releases). The source-code ZIP is not the compiled mod.
-2. Compare the published checksum with `Get-FileHash .\police-radio-ds4-v0.7.0-alpha.3-win-x64.zip -Algorithm SHA256`.
+2. Compare the published checksum with `Get-FileHash .\police-radio-ds4-v0.8.0-alpha.1-win-x64.zip -Algorithm SHA256`.
 3. If Windows marked the ZIP as an Internet download, open its Properties and select **Unblock** before extracting. This lets its local startup scripts run under normal downloaded-script rules; the command uses RemoteSigned only for its own process, without changing global policy. Organizational Group Policy may still require administrator guidance.
 4. Extract into a separate folder. Close the game and previous receivers.
 5. Either use the [manual copy](#manual-installation) below, or double-click **Setup.exe**. In the optional UI, choose your game folder with **Browse**, then click **Install mod**. An existing installation changes the button to **Update mod**. You can also paste the folder path or any runtime executable path, or select the actual `mods`/`plugins` folder containing `ViceHook.dll`.
@@ -34,7 +39,7 @@ Keep Setup.exe beside the extracted scripts, manifest and mods folder; do not ru
 
 ## Without DS4Windows
 
-Connect the Sony DS4 v2 over Bluetooth. Automatic mode selects the native HID/SBC receiver. The physical controller must be visible to the game and receiver; an active HidHide rule can prevent this. This mode does not depend on a virtual USB/IP audio device.
+Connect the Sony DS4 v2 over **Bluetooth** or **USB**. Automatic mode (`audioBackend: "auto"`) selects the native HID/SBC receiver on Bluetooth, or direct WASAPI USB speaker routing when a physical DS4 is connected over USB. The physical controller must be visible to the game and receiver; an active HidHide rule can prevent this. Neither direct mode depends on a virtual USB/IP audio device.
 
 ## With DS4Windows
 
@@ -70,7 +75,7 @@ Launch normally, load a save and press **Home**. Set **Controller audio ON**, ad
 }
 ```
 
-`gain` is0–1. `audioBackend` may be `auto`, `native` or `ds4windows`. `endpointId` is only required for explicitly configured manual DS4Windows routing; normal automatic use needs no endpoint ID. Optional `controllerSlot` (1–8) selects a managed DS4Windows input slot when multiple controllers are present.
+`gain` is 0–1. `audioBackend` may be `auto`, `native`, `usb`, or `ds4windows`. `endpointId` is only required for explicitly configured manual DS4Windows routing; normal automatic use needs no endpoint ID. Optional `controllerSlot` (1–8) selects a managed DS4Windows input slot when multiple controllers are present.
 
 ## Update, remove and roll back
 

@@ -1,7 +1,7 @@
 param([string]$OutputDirectory=(Join-Path (Split-Path -Parent $PSScriptRoot) 'dist'),[switch]$SkipArchive)
 $ErrorActionPreference='Stop'
 $project=Split-Path -Parent $PSScriptRoot
-$version='0.7.0-alpha.3'
+$version='0.8.0-alpha.1'
 $package=Join-Path ([IO.Path]::GetFullPath($OutputDirectory)) ('police-radio-ds4-v'+$version+'-win-x64')
 if(Test-Path -LiteralPath $package){throw 'Package output already exists. Choose a fresh OutputDirectory.'}
 $data=Join-Path $package 'mods\PoliceRadioDS4'

@@ -37,3 +37,6 @@ if (-not (Test-Path -LiteralPath $settings)) { @{ endpointId=$EndpointId; gain=0
 @('@echo off','powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0Start-Radio.ps1"','if errorlevel 1 pause') | Set-Content -LiteralPath (Join-Path $destination 'Start Radio.cmd') -Encoding Ascii
 @('@echo off','powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0Start-Radio.ps1" -Stop','if errorlevel 1 pause') | Set-Content -LiteralPath (Join-Path $destination 'Stop Radio.cmd') -Encoding Ascii
 Write-Output "Installed own radio files in $destination; existing settings preserved."
+if($layout.VodkaXInputConflict){
+    Write-Output ("WARNING: Conflicting ViceHook xinput1_4.dll proxy detected at $($layout.VodkaXInputConflict). VODKA loads mods\ViceHook.dll natively; remove or rename that xinput1_4.dll before launching VODKA.")
+}

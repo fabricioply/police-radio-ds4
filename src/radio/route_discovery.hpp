@@ -1,6 +1,7 @@
 #pragma once
 #include "radio/controller_detection.hpp"
 #include <optional>
+#include <span>
 namespace ds4::discovery {
 inline constexpr std::uint64_t kMaxSnapshotAgeMs=2500;
 enum class Decision { Ready, BackendUnavailable, NoController, IdentityUnknown, UnsupportedTransport, EndpointUnavailable, Ambiguous };
@@ -27,5 +28,6 @@ struct RouteDecision {
     bool ready()const{return state==Decision::Ready;}
 };
 RouteDecision discover_route(const DiscoverySnapshot& snapshot,std::optional<unsigned> preferred_slot=std::nullopt);
+RouteDecision discover_physical_usb_route(std::span<const EndpointSnapshot> endpoints);
 const char* decision_name(Decision state);
 }

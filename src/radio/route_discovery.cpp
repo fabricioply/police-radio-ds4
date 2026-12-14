@@ -51,6 +51,24 @@ RouteDecision discover_route(const DiscoverySnapshot& snapshot,std::optional<uns
     result.input_identity=controller.device_path;
     return result;
 }
+RouteDecision discover_physical_usb_route(std::span<const EndpointSnapshot> endpoints) {
+    std::vector<const EndpointSnapshot*> matches;
+    for(const auto& endpoint:endpoints) {
+        if(endpoint.id.empty()||!endpoint.active||!endpoint.ancestry.complete||!endpoint.ancestry.sony_ds4||
+           endpoint.ancestry.usbip||endpoint.ancestry.bluetooth||endpoint.ancestry.other_virtual)continue;
+        if(std::none_of(matches.begin(),matches.end(),[&](const auto* item){return item->id==endpoint.id;}))
+            matches.push_back(&endpoint);
+    }
+    if(matches.empty()) {
+        return {Decision::NoController,0,Transport::Usb,-1,{},"No physical USB DS4 audio endpoint found"};
+    }
+    if(matches.size()>1) {
+        return {Decision::Ambiguous,0,Transport::Usb,-1,{},"Multiple USB DS4 audio endpoints; manual selection required"};
+    }
+    RouteDecision result{Decision::Ready,1,Transport::Usb,0,matches.front()->id,
+        "Direct physical USB DS4 audio endpoint (WASAPI)",matches.front()->id};
+    return result;
+}
 const char* decision_name(Decision value) {
     switch(value) {case Decision::Ready:return "ready";case Decision::NoController:return "no-controller";
         case Decision::IdentityUnknown:return "identity-unknown";case Decision::UnsupportedTransport:return "unsupported-transport";

@@ -38,5 +38,24 @@ int main() {
     snapshot=ready_snapshot();snapshot.controllers[0].profile_name="Default";check(!discover_route(snapshot).ready(),"uncalibrated_profile_not_auto_routed");
     snapshot=ready_snapshot();snapshot.endpoints[0].id=L"recreated-endpoint";
     check(discover_route(snapshot).endpoint_id==L"recreated-endpoint","recreated_id_selected_only_with_same_association_proofs");
+
+    EndpointSnapshot usb_ep;
+    usb_ep.id=L"usb-ds4-audio";usb_ep.name=L"Speakers (Wireless Controller)";
+    usb_ep.description=L"Wireless Controller";usb_ep.active=true;
+    usb_ep.ancestry.complete=true;usb_ep.ancestry.sony_ds4=true;
+    usb_ep.ancestry.usbip=false;usb_ep.ancestry.bluetooth=false;usb_ep.ancestry.other_virtual=false;
+    check(discover_physical_usb_route(std::vector<EndpointSnapshot>{usb_ep}).ready(),"physical_usb_ds4_audio_endpoint_ready");
+
+    auto usbip_ep=usb_ep;usbip_ep.ancestry.usbip=true;
+    check(!discover_physical_usb_route(std::vector<EndpointSnapshot>{usbip_ep}).ready(),"usbip_virtual_endpoint_rejected_by_physical_usb");
+
+    auto bt_ep=usb_ep;bt_ep.ancestry.bluetooth=true;
+    check(!discover_physical_usb_route(std::vector<EndpointSnapshot>{bt_ep}).ready(),"bluetooth_endpoint_rejected_by_physical_usb");
+
+    auto headset_ep=usb_ep;headset_ep.ancestry.sony_ds4=false;
+    check(!discover_physical_usb_route(std::vector<EndpointSnapshot>{headset_ep}).ready(),"non_ds4_endpoint_rejected_by_physical_usb");
+
+    auto second_usb=usb_ep;second_usb.id=L"usb-ds4-audio-2";
+    check(discover_physical_usb_route(std::vector<EndpointSnapshot>{usb_ep,second_usb}).state==Decision::Ambiguous,"multiple_usb_ds4_endpoints_are_ambiguous");
     return failed?1:0;
 }

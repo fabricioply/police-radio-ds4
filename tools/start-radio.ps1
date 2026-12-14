@@ -8,17 +8,23 @@ try {
     }
     . (Join-Path $PSScriptRoot 'HostContext.ps1')
     $modDirectory=Split-Path -Parent $PSScriptRoot
-    $games=@(Get-RadioHosts $modDirectory -PluginOnly -GamePid $GamePid)
-    if($GamePid -gt 0){$games=@($games|Where-Object{$_.Id -eq $GamePid})}
+    if($Automatic -and $GamePid -gt 0 -and $ExpectedGeneration -gt 0) {
+        # The plugin supplies its own PID. The receiver validates the shared
+        # memory header and generation before accessing any controller/audio.
+        # External module enumeration is not a reliable startup prerequisite.
+        $games=@(Get-Process -Id $GamePid -ErrorAction SilentlyContinue)
+    } else {
+        $games=@(Get-RadioHosts $modDirectory -PluginOnly -GamePid $GamePid)
+    }
     if($games.Count -ne 1){throw 'Load a save with PoliceRadioDS4.asi enabled in this installation (exactly one matching host required).'}
     $nativeWorker = Join-Path $PSScriptRoot 'ds4-native-audio.exe'
     $legacyWorker = Join-Path $PSScriptRoot 'ds4-radio.exe'
     if ($Stop) { $stopWorker=$legacyWorker; if(Test-Path -LiteralPath $nativeWorker){$stopWorker=$nativeWorker}; & $stopWorker --pid $games[0].Id --stop; exit $LASTEXITCODE }
     $backend='auto'
     if ($null -ne $settings.audioBackend) { $backend=[string]$settings.audioBackend }
-    if ($backend -notin @('auto','native','ds4windows')) { throw 'audioBackend must be auto, native or ds4windows.' }
+    if ($backend -notin @('auto','native','usb','ds4windows')) { throw 'audioBackend must be auto, native, usb or ds4windows.' }
     $worker=$nativeWorker
-    if($backend -eq 'ds4windows'){$worker=$legacyWorker}
+    if($backend -eq 'ds4windows' -or $backend -eq 'usb'){$worker=$legacyWorker}
     if(-not(Test-Path -LiteralPath $worker -PathType Leaf)){throw 'Selected radio backend executable is missing. Rebuild/install the complete package.'}
     $detectionMode = 'auto'
     if ($null -ne $settings.detectionMode) { $detectionMode = [string]$settings.detectionMode }
@@ -35,7 +41,8 @@ try {
             if (-not [int]::TryParse([string]$settings.controllerSlot,[ref]$slot) -or $slot -lt 1 -or $slot -gt 8) { throw 'controllerSlot must be an integer from one to eight.' }
             $radioArgs += @('--controller-slot',[string]$slot)
         }
-    } elseif($backend -eq 'ds4windows') { $radioArgs += @('--endpoint-id',[string]$settings.endpointId) }
+    } elseif($backend -eq 'usb') { $radioArgs += '--auto-usb' }
+    elseif($backend -eq 'ds4windows') { $radioArgs += @('--endpoint-id',[string]$settings.endpointId) }
     if ($Mirror) { $radioArgs += '--mirror' }
     if ($Automatic) {
         $radioArgs += '--automatic'

@@ -1,5 +1,6 @@
 #include "radio/queue.hpp"
 #include "audio/endpoint.hpp"
+#include "platform/usb_speaker.hpp"
 #include "radio/discovery_monitor.hpp"
 #include <audioclient.h>
 #include <mmdeviceapi.h>
@@ -143,12 +144,16 @@ void record_route_error(SharedRing& ring,const std::exception& error) {
     InterlockedExchange(&ring.telemetry.last_hresult,FAILED(last_hresult)?last_hresult:E_FAIL);
     InterlockedExchange(&ring.telemetry.state,3);
 }
-int run_discovery(SharedRing& ring,DWORD pid,bool mirror,unsigned seconds,float gain,std::optional<unsigned> slot,uint64_t generation) {
+int run_discovery(SharedRing& ring,DWORD pid,bool mirror,unsigned seconds,float gain,std::optional<unsigned> slot,uint64_t generation,bool usb_direct=false) {
     using namespace ds4::discovery;
     Handle game{OpenProcess(SYNCHRONIZE,FALSE,pid)};
     if(!game.value)throw std::runtime_error("Cannot monitor game during controller discovery");
     const auto beginning=GetTickCount64();
-    DiscoveryMonitor monitor(slot);
+    DiscoveryMonitor monitor(slot,usb_direct);
+    if(usb_direct) {
+        InterlockedExchange(&ring.telemetry.backend_mode,3);
+        InterlockedExchange(&ring.telemetry.detection_code,101);
+    }
     std::string previous_message;
     ULONGLONG retry_after=0;
     while(!stopped.load()&&WaitForSingleObject(game.value,0)==WAIT_TIMEOUT&&
@@ -189,6 +194,18 @@ int run_discovery(SharedRing& ring,DWORD pid,bool mirror,unsigned seconds,float 
                 if(elapsed>=total)break;
                 remaining_seconds=static_cast<unsigned>((total-elapsed+999)/1000);
             }
+            struct UsbSpeakerGuard {
+                bool active;
+                ~UsbSpeakerGuard() {
+                    if(active) ds4::platform::set_usb_ds4_speaker_enabled(false);
+                }
+            } usb_guard{usb_direct};
+            if(usb_direct) {
+                std::string usb_diag;
+                if(!ds4::platform::set_usb_ds4_speaker_enabled(true,&usb_diag)&&!usb_diag.empty()) {
+                    std::cerr<<"DISCOVERY: USB HID speaker hint skipped ("<<usb_diag<<"); continuing WASAPI route."<<std::endl;
+                }
+            }
             run(ring,target.endpoint_id,pid,mirror,remaining_seconds,gain,generation,&monitor,&target);
             retry_after=GetTickCount64()+250;
         } catch(const std::exception& error) {
@@ -208,7 +225,7 @@ int wmain(int argc,wchar_t** argv) {
     try {
         DWORD pid=0;
         std::wstring endpoint;
-        bool mirror=false,stop=false,automatic=false,auto_detect=false;
+        bool mirror=false,stop=false,automatic=false,auto_detect=false,auto_usb=false;
         std::optional<unsigned> controller_slot;
         uint64_t expected_generation=0;
         std::optional<uint64_t> expected_epoch;
@@ -219,6 +236,7 @@ int wmain(int argc,wchar_t** argv) {
             if(arg==L"--mirror") mirror=true;
             else if(arg==L"--automatic") automatic=true;
             else if(arg==L"--auto-detect") auto_detect=true;
+            else if(arg==L"--auto-usb") auto_usb=true;
             else if(arg==L"--controller-slot"&&i+1<argc) controller_slot=std::stoul(argv[++i]);
             else if(arg==L"--expected-generation"&&i+1<argc) expected_generation=std::stoull(argv[++i]);
             else if(arg==L"--worker-epoch"&&i+1<argc) expected_epoch=std::stoull(argv[++i]);
@@ -229,12 +247,14 @@ int wmain(int argc,wchar_t** argv) {
             else if(arg==L"--gain"&&i+1<argc) gain=std::stof(argv[++i]);
             else throw std::invalid_argument("Unknown or incomplete argument");
         }
-        if(!pid||(!stop&&!auto_detect&&endpoint.empty())||(auto_detect&&!endpoint.empty())||
+        const int route_modes=(auto_detect?1:0)+(auto_usb?1:0)+(!endpoint.empty()?1:0);
+        if(!pid||(!stop&&route_modes!=1)||(stop&&route_modes>1)||
            (controller_slot&&(!auto_detect||*controller_slot<1||*controller_slot>8))||
            !std::isfinite(gain)||gain<0||gain>1||seconds>3600) {
             std::cout << "ds4-radio --pid <game PID> --endpoint-id <exact ID> [--mirror] [--seconds N] [--gain 0..1]\n"
                       << "ds4-radio --pid <game PID> --stop\n";
             std::cout<<"ds4-radio --pid <game PID> --auto-detect [--controller-slot 1..8] [--automatic]\n";
+            std::cout<<"ds4-radio --pid <game PID> --auto-usb [--automatic]\n";
             return 2;
         }
         const auto name=mapping_name(pid);
@@ -250,8 +270,14 @@ int wmain(int argc,wchar_t** argv) {
         if(stop) {request_stop(*ring);return 0;}
         owned_epoch=expected_epoch.value_or(static_cast<uint64_t>(InterlockedCompareExchange64(&ring->telemetry.worker_epoch,0,0)));
         const auto mutex_name=name+L"-receiver";
-        Handle mutex{CreateMutexW(nullptr,TRUE,mutex_name.c_str())};
-        if(!mutex.value||GetLastError()==ERROR_ALREADY_EXISTS) throw std::runtime_error("A receiver is already running for this game");
+        Handle mutex{CreateMutexW(nullptr,FALSE,mutex_name.c_str())};
+        if(!mutex.value) throw std::runtime_error("Cannot create receiver ownership mutex");
+        const DWORD wait=WaitForSingleObject(mutex.value,5000);
+        if(wait!=WAIT_OBJECT_0&&wait!=WAIT_ABANDONED) throw std::runtime_error("A receiver is already running for this game");
+        struct MutexGuard {
+            HANDLE handle;
+            ~MutexGuard() { ReleaseMutex(handle); }
+        } mutex_guard{mutex.value};
         if(session_generation!=ring->generation||ring->installed!=1||!worker_current(*ring))throw std::runtime_error("Plugin or backend changed before receiver ownership was established");
         telemetry_ring=ring;
         InterlockedExchange(&ring->telemetry.worker_pid,static_cast<LONG>(GetCurrentProcessId()));
@@ -264,7 +290,8 @@ int wmain(int argc,wchar_t** argv) {
         if(!automatic) InterlockedExchange64(&ring->stop_requested,0);
         if(!automatic) InterlockedExchange(&ring->telemetry.volume_percent,static_cast<LONG>(std::lround(gain*100)));
         SetConsoleCtrlHandler(stop_handler,TRUE);
-        if(auto_detect)return run_discovery(*ring,pid,mirror,seconds,gain,controller_slot,session_generation);
+        if(auto_detect)return run_discovery(*ring,pid,mirror,seconds,gain,controller_slot,session_generation,false);
+        if(auto_usb)return run_discovery(*ring,pid,mirror,seconds,gain,std::nullopt,session_generation,true);
         return run(*ring,endpoint,pid,mirror,seconds,gain,session_generation);
     } catch(const std::exception& error) {
         if(telemetry_ring) {

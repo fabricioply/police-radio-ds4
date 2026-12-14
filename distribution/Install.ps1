@@ -9,6 +9,7 @@ function Get-InstallerHash([string]$File) {
  . (Join-Path $PSScriptRoot 'mods\PoliceRadioDS4\HostContext.ps1')
 $layout=Resolve-RadioLayout $GameRoot
 $root=$layout.ModDirectory
+Write-Output ("Detected target: $($layout.LauncherKind) ($root)")
 if(-not $layout.HasLoader){throw 'Install the compatible ViceHook.dll loader first.'}
 if(@(Get-RadioHosts $root).Count){throw 'Close this game installation before changing the mod.'}
 $folder=Join-Path $root 'PoliceRadioDS4'
@@ -51,3 +52,6 @@ if(-not(Test-Path -LiteralPath $settings)){Copy-Item -LiteralPath (Join-Path $fo
 Write-Output 'Police Radio DS4 installed. Open the game, then press Home for settings.'
 if($saved.Count){Write-Output "Verified backup: $backup"}
 Write-Output 'Existing settings and other mods were preserved. No drivers or system audio settings were changed.'
+if($layout.VodkaXInputConflict){
+    Write-Output ("WARNING: Conflicting ViceHook xinput1_4.dll proxy detected at $($layout.VodkaXInputConflict). VODKA loads mods\ViceHook.dll natively; remove or rename that xinput1_4.dll before launching VODKA, otherwise duplicate ViceHook.dll instances will prevent PoliceRadioDS4.asi from running.")
+}

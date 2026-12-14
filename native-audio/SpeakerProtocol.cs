@@ -10,6 +10,13 @@ internal static class SpeakerProtocol {
         packet[3]=0xf0;packet[24]=enabled?(byte)0x4f:(byte)0;
         Finish(packet);return packet;
     }
+    internal static byte[] UsbAudioControl(bool enabled) {
+        var packet=new byte[32];
+        packet[0]=0x05;
+        packet[1]=0xf0;
+        packet[22]=enabled?(byte)0x4f:(byte)0;
+        return packet;
+    }
     internal static byte[] AudioPacket(ushort sequence,IReadOnlyList<byte[]> frames) {
         if((frames.Count!=4&&frames.Count!=2)||frames.Any(frame=>frame.Length!=109))throw new ArgumentException("Two or four 109-byte SBC frames required");
         var packet=new byte[frames.Count==4?462:270];packet[0]=frames.Count==4?(byte)0x17:(byte)0x14;packet[1]=0x40|BluetoothPollRate;packet[2]=0xa0;

@@ -90,6 +90,7 @@ MenuDebug snapshot() {
     result.queued=static_cast<long>(std::clamp(written-consumed,0LL,static_cast<LONG64>(kSlots)));
     result.state=InterlockedCompareExchange(&telemetry.state,0,0);
     result.error_code=InterlockedCompareExchange(&telemetry.last_hresult,0,0);
+    result.backend_mode=InterlockedCompareExchange(&telemetry.backend_mode,0,0);
     result.endpoint.assign(telemetry.endpoint_name,strnlen_s(telemetry.endpoint_name,sizeof(telemetry.endpoint_name)));
     if(result.state==3)result.error.assign(telemetry.error_text,strnlen_s(telemetry.error_text,sizeof(telemetry.error_text)));
     if(InterlockedCompareExchange(&telemetry.detection_code,0,0)!=0) {
@@ -106,7 +107,18 @@ void initialize_menu(HMODULE self,HMODULE hook,SharedRing* ring,void(*log)(const
     wchar_t path[32768]{};
     const auto size=GetModuleFileNameW(self,path,32768);
     if(!size||size>=32768) {if(log)log("[PoliceRadioDS4] Menu: cannot resolve settings location.");return;}
-    settings=std::filesystem::path(path).parent_path()/L"PoliceRadioDS4/settings.json";
+    auto data_dir=std::filesystem::path(path).parent_path()/L"PoliceRadioDS4";
+    const auto self_attr=GetFileAttributesW(data_dir.c_str());
+    if((self_attr==INVALID_FILE_ATTRIBUTES||!(self_attr&FILE_ATTRIBUTE_DIRECTORY))&&hook) {
+        wchar_t hook_path[32768]{};
+        const auto hook_size=GetModuleFileNameW(hook,hook_path,32768);
+        if(hook_size&&hook_size<32768) {
+            const auto hook_data=std::filesystem::path(hook_path).parent_path()/L"PoliceRadioDS4";
+            const auto hook_attr=GetFileAttributesW(hook_data.c_str());
+            if(hook_attr!=INVALID_FILE_ATTRIBUTES&&(hook_attr&FILE_ATTRIBUTE_DIRECTORY)) data_dir=hook_data;
+        }
+    }
+    settings=data_dir/L"settings.json";
     try {menu.preferences=load_preferences(settings);}
     catch(const std::exception& error) {persistence="Invalid settings · check log";if(log)log(error.what());}
     if(control) {

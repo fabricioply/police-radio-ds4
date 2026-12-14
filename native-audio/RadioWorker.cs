@@ -4,9 +4,11 @@ namespace Ds4NativeAudio;
 internal static class RadioWorker {
     internal static int Run(int pid,long generation,bool automatic,bool mirror,bool stop,int volume,long epoch=-1) {
         if(stop){using var command=new SharedRadio(pid,generation);command.Stop();return 0;}
-        using var owner=new Mutex(true,$"Local\\PoliceRadioDS4-v{SharedRadio.Version}-{pid}-receiver",out bool created);
-        if(!created)throw new IOException("A receiver already owns this game");
+        using var owner=new Mutex(false,$"Local\\PoliceRadioDS4-v{SharedRadio.Version}-{pid}-receiver");
+        bool acquired=false;
         try {
+            try{acquired=owner.WaitOne(5000);}catch(AbandonedMutexException){acquired=true;}
+            if(!acquired)throw new IOException("A receiver already owns this game");
             using var radio=new SharedRadio(pid,generation,epoch);
             using var game=Process.GetProcessById(pid);
             using var presence=new PresenceMonitor();
@@ -42,7 +44,7 @@ internal static class RadioWorker {
                     if(message!=previous){Console.WriteLine("NATIVE: "+message);previous=message;}
                 }
             } finally {radio.Disarm();Console.CancelKeyPress-=cancel;}
-        } finally {owner.ReleaseMutex();}
+        } finally {if(acquired)owner.ReleaseMutex();}
     }
     static void Play(SharedRadio radio,Process game,NativeDs4 device,bool mirror,PresenceMonitor presence) {
         using var writer=new HidWriter(device);

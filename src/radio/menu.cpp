@@ -24,7 +24,18 @@ Preferences load_preferences(const std::filesystem::path& file) {
     auto data=read_settings(file);
     const double gain=data.at("gain").get<double>();
     if(!std::isfinite(gain)||gain<0||gain>1) throw std::runtime_error("Invalid radio gain");
-    return {static_cast<int>(std::lround(gain*100)),data.value("autostart",true),data.value("endpointId",std::string{}),data.value("controllerSpeaker",true)};
+    int slot=0;
+    if(data.contains("controllerSlot")&&data["controllerSlot"].is_number_integer()) {
+        const int parsed=data["controllerSlot"].get<int>();
+        if(parsed>=1&&parsed<=8) slot=parsed;
+    }
+    return {static_cast<int>(std::lround(gain*100)),
+            data.value("autostart",true),
+            data.value("endpointId",std::string{}),
+            data.value("controllerSpeaker",true),
+            data.value("audioBackend",std::string{"auto"}),
+            data.value("detectionMode",std::string{"auto"}),
+            slot};
 }
 void save_preferences(const std::filesystem::path& file,const Preferences& preferences) {
     if(preferences.volume<0||preferences.volume>100) throw std::runtime_error("Invalid radio volume");
@@ -85,7 +96,7 @@ void draw_menu(const MenuState& menu,const MenuDebug& state,const DrawApi& draw)
     draw.rect(x+.004f,.064f,w,height,0x050A12FF);
     draw.rect(x,.06f,w,height,0x101A29FF);draw.rect(x,.06f,w,.004f,cyan);
     text("POLICE RADIO",x+.02f,.082f,.026f);
-    text("DS4  /  SETTINGS  /  v0.7.0-alpha.1",x+.02f,.115f,.013f,muted);
+    text("DS4  /  SETTINGS  /  v0.8.0-alpha.1",x+.02f,.115f,.013f,muted);
     const bool healthy=state.controller_speaker&&state.installed&&state.ready&&!state.stopped&&state.heartbeat_age<=250&&state.state!=3;
     draw.rect(x+.014f,.149f,w-.028f,.035f,healthy?0x17483FFF:0x473B25FF);
     text(route_status(state),x+.023f,.154f,.016f);
@@ -118,8 +129,12 @@ void draw_menu(const MenuState& menu,const MenuDebug& state,const DrawApi& draw)
         if(!state.error.empty())text(state.error.substr(0,48),x+.021f,.789f,.012f,0xFFB87AFF);
         if(!state.detection.empty()) {
             if(state.error.empty())text(state.detection.substr(0,55),x+.021f,.789f,.012f,muted);
-            const auto transport=state.detection_transport==1?"Bluetooth":state.detection_transport==2?"USB":"unknown";
-            text(state.native_audio?"Native HID · Bluetooth · no DS4Windows":"Query + PnP · slot "+std::to_string(state.detection_slot)+" · "+transport,x+.021f,.819f,.012f,muted);
+            if(state.backend_mode==3) {
+                text("Direct USB · WASAPI · physical DS4",x+.021f,.819f,.012f,muted);
+            } else {
+                const auto transport=state.detection_transport==1?"Bluetooth":state.detection_transport==2?"USB":"unknown";
+                text((state.native_audio||state.backend_mode==1)?"Native HID · Bluetooth · no DS4Windows":"DS4Windows · slot "+std::to_string(state.detection_slot)+" · "+transport,x+.021f,.819f,.012f,muted);
+            }
         }
     }
     const float footer=menu.debug?.863f:.524f;

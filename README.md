@@ -1,6 +1,6 @@
 # Police Radio DS4
 
-Experimental police scanner audio on a DualShock 4 speaker, with an English in-game menu and automatic native Bluetooth / DS4Windows routing.
+Experimental police scanner audio on a DualShock 4 speaker, with an English in-game menu and automatic native Bluetooth, direct USB, and DS4Windows routing.
 
 **Not every setup, launcher or usage scenario has been tested. Other launchers are untested. If you find a bug, please report it through [Issues](https://github.com/fabricioply/police-radio-ds4/issues/new/choose) or [Discussions](https://github.com/fabricioply/police-radio-ds4/discussions).**
 
@@ -11,7 +11,7 @@ Download the **Windows x64 ZIP** from [Releases](https://github.com/fabricioply/
 1. Close the game and extract the complete release ZIP.
 2. **Manual copy:** copy its `mods` contents into the actual ViceHook mod folder (usually `mods` or `plugins`). On the first install, copy `settings.example.json` to `settings.json` inside `mods/PoliceRadioDS4`. Keep an existing settings file when updating.
 3. **Optional UI instead:** double-click **Setup.exe**, choose the game or actual mod folder with **Browse**, then click **Install mod** or **Update mod**. No terminal commands are needed. The same window can remove the mod.
-4. Connect the Sony DS4 v2 over Bluetooth, start the game and press **Home**. Set **Controller audio** to **ON**.
+4. Connect the Sony DS4 v2 over Bluetooth or USB, start the game and press **Home**. Set **Controller audio** to **ON**.
 
 Setup uses a sunset/palm, pink/cyan and dark-purple visual theme. It is optional: manual installation remains fully supported. The installer verifies hashes, backs up replaced mod files and preserves settings and other mods. It does not install drivers or change the Windows default output. See [Installation](docs/INSTALLATION.md) for details.
 
@@ -22,7 +22,8 @@ The alpha.2 package adds this optional UI; the radio engine remains the tested a
 ## Features
 
 - Police radio on the DS4 speaker; other game sounds stay on the normal output.
-- DS4Windows closed: dedicated native HID/SBC Bluetooth receiver.
+- DS4Windows closed + Bluetooth: dedicated native HID/SBC Bluetooth receiver.
+- DS4Windows closed + USB: direct physical USB DS4 speaker routing over WASAPI (`audioBackend: "auto"` or `"usb"`).
 - DS4Windows open: its verified per-controller virtual audio output.
 - **Controller audio OFF:** scanner on the normal output, even with a connected DS4.
 - Automatic receiver startup, live volume, connection monitoring and debug information.
@@ -40,10 +41,10 @@ The name is launcher-neutral. Compatibility depends on the recomp build, mixer, 
 | Native Bluetooth radio | Heard on the controller; source-driven pacing improved initial stutter |
 | DS4Windows 5.0.96, `ViiperDS4`, `LARP-DS4-NativeTouch`, reference transport | User confirmed game controls and police radio with DS4Windows open |
 | Other launchers, builds, loaders or DS4Windows versions | **Untested** |
-| Physical DS4 v1, DS4 USB, third-party pads, DualSense | **Not supported by the current validated route** |
+| Physical DS4 v1, third-party pads, DualSense | **Not supported by the current validated route** |
 | Every reconnect, sleep/resume, hot-swap, adapter and volume scenario | **Not exhaustively tested** |
 
-No launcher executable name is required. Automatic startup uses the PID of the process that loaded the plugin. Select the game folder or the actual `mods`/`plugins` folder containing a compatible `ViceHook.dll`. Other launchers have not been tested in-game. The compatible ViceHook API and supported recomp mixer layout are still required; unsupported mixer layouts are refused.
+No launcher executable name is required. Both **LARP (LarpCity)** (`bin/larp.exe` + `mods/ViceHook.dll`) and **VODKA** (`vodka.exe` + `mods/ViceHook.dll`) are supported by the installer and runtime. On **VODKA**, do not place a ViceHook `xinput1_4.dll` proxy beside `vodka.exe`, because VODKA loads `mods/ViceHook.dll` natively; a leftover `xinput1_4.dll` loads a duplicate `ViceHook.dll` and stops `.asi` plugins from ticking. Automatic startup uses the PID of the process that loaded the plugin. Select the launcher folder or the actual `mods`/`plugins` folder containing a compatible `ViceHook.dll`. The compatible ViceHook API and supported recomp mixer layout are still required; unsupported mixer layouts are refused.
 
 ## English menu
 

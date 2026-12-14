@@ -25,7 +25,9 @@ internal sealed class PresenceMonitor:IDisposable {
         long started=Environment.TickCount64;
         var peers=Process.GetProcessesByName("DS4Windows");
         bool competing=peers.Length!=0;foreach(var peer in peers)peer.Dispose();
-        return new(started,competing?Array.Empty<NativeDs4>():NativeHid.Enumerate().ToArray(),competing);
+        if(competing)return new(started,Array.Empty<NativeDs4>(),true);
+        var bt=NativeHid.Enumerate(out var stats).ToArray();
+        return new(started,bt,false,"",stats.UsbDs4);
     }
     public void Dispose(){stopping=true;thread.Join(1000);}
 }

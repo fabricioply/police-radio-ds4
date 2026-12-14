@@ -134,6 +134,14 @@ int main() {
     check(!supported_layout(0,kSendPrologue.data()), "unsupported_build_rejected", failures);
     auto changed = kSendPrologue; changed[0] ^= 1;
     check(!supported_layout(1794606036,changed.data()), "modified_mixer_code_rejected", failures);
+    std::array<unsigned char, 128> code_region{};
+    std::memcpy(code_region.data() + 24, kSendSignature.data(), kSendSignature.size());
+    check(std::memcmp(kSendSignature.data(), kSendPrologue.data(), kSendPrologue.size()) == 0, "signature_matches_prologue_prefix", failures);
+    check(find_unique_signature(code_region.data(), code_region.size(), kSendSignature) == code_region.data() + 24, "unique_signature_scan_finds_single_match", failures);
+    std::memcpy(code_region.data() + 80, kSendSignature.data(), kSendSignature.size());
+    check(find_unique_signature(code_region.data(), code_region.size(), kSendSignature) == nullptr, "duplicate_signature_match_is_rejected", failures);
+    std::array<unsigned char, 16> short_region{};
+    check(find_unique_signature(short_region.data(), short_region.size(), kSendSignature) == nullptr, "short_region_signature_scan_returns_null", failures);
     VirtualFree(overflow_memory, 0, MEM_RELEASE);
     VirtualFree(memory, 0, MEM_RELEASE);
     return failures ? 1 : 0;

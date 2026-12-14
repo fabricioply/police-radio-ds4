@@ -5,6 +5,7 @@ class SetupTests {
     static int failures;
     static void Check(bool ok,string name){Console.WriteLine((ok?"PASS ":"FAIL ")+name);if(!ok)failures++;}
     static int Main(string[] args) {
+        if(args.Length>0&&args[0]=="--pid"){Console.WriteLine(String.Join(" ",args));return 0;}
         string fixture=Path.Combine(Path.GetTempPath(),"PoliceRadioSetup-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(fixture);
         try {
@@ -47,6 +48,45 @@ class SetupTests {
 
             File.WriteAllText(Path.Combine(root,"mods","PoliceRadioDS4.asi"),"fixture only");
             Check(InstallerEngine.Inspect(root).Installed,"existing_mod_is_identified_as_update");
+
+            string larpRoot=Path.Combine(fixture,"LarpLayout");
+            Directory.CreateDirectory(Path.Combine(larpRoot,"bin"));
+            Directory.CreateDirectory(Path.Combine(larpRoot,"mods"));
+            File.WriteAllText(Path.Combine(larpRoot,"bin","larp.exe"),"fixture only");
+            File.WriteAllText(Path.Combine(larpRoot,"mods","ViceHook.dll"),"fixture only");
+            var larpInfo=InstallerEngine.Inspect(larpRoot);
+            Check(larpInfo.Valid&&larpInfo.LauncherKind=="LARP"&&String.IsNullOrEmpty(larpInfo.Warning),"larp_layout_is_detected_cleanly");
+
+            string vodkaRoot=Path.Combine(fixture,"VodkaLayout");
+            Directory.CreateDirectory(Path.Combine(vodkaRoot,"mods"));
+            File.WriteAllText(Path.Combine(vodkaRoot,"vodka.exe"),"fixture only");
+            File.WriteAllText(Path.Combine(vodkaRoot,"mods","ViceHook.dll"),"fixture only");
+            var vodkaInfo=InstallerEngine.Inspect(vodkaRoot);
+            Check(vodkaInfo.Valid&&vodkaInfo.LauncherKind=="VODKA"&&String.IsNullOrEmpty(vodkaInfo.Warning),"vodka_layout_is_detected_cleanly");
+
+            File.WriteAllBytes(Path.Combine(vodkaRoot,"xinput1_4.dll"),System.Text.Encoding.Unicode.GetBytes("ViceHook.dll"));
+            var vodkaConflict=InstallerEngine.Inspect(vodkaRoot);
+            Check(vodkaConflict.Valid&&vodkaConflict.LauncherKind=="VODKA"&&vodkaConflict.Warning.Contains("xinput1_4.dll")&&!String.IsNullOrEmpty(vodkaConflict.VodkaXInputConflictPath),"vodka_xinput_conflict_triggers_warning");
+
+            string backupProxy=InstallerEngine.DisableVodkaXInputProxy(vodkaConflict.VodkaXInputConflictPath);
+            var afterFix=InstallerEngine.Inspect(vodkaRoot);
+            Check(File.Exists(backupProxy)&&afterFix.Valid&&String.IsNullOrEmpty(afterFix.VodkaXInputConflictPath),"disable_vodka_xinput_proxy_renames_to_bak_and_clears_warning");
+
+            string vodkaCfg=Path.Combine(fixture,"vodka-config.json");
+            File.WriteAllText(vodkaCfg,"{\"paths\":{\"larpExe\":\""+Path.Combine(vodkaRoot,"vodka.exe").Replace("\\","\\\\")+"\"}}");
+            string americasCfg=Path.Combine(fixture,"americas-config.json");
+            File.WriteAllText(americasCfg,"{\"CnfCommunityFolder\":\""+larpRoot.Replace("\\","\\\\")+"\"}");
+            var discovered=InstallerEngine.DiscoverInstallations(fixture,vodkaCfg,americasCfg);
+            Check(discovered.Count>=2&&discovered.Exists(d=>d.LauncherKind=="VODKA")&&discovered.Exists(d=>d.LauncherKind=="LARP"),"discover_installations_finds_vodka_and_larp_from_configs");
+
+            string nestedParent=Path.Combine(fixture,"NestedParent");
+            Directory.CreateDirectory(Path.Combine(nestedParent,"mods"));
+            File.WriteAllText(Path.Combine(nestedParent,"mods","ViceHook.dll"),"parent loader");
+            string nestedVodka=Path.Combine(nestedParent,"vodka");
+            Directory.CreateDirectory(Path.Combine(nestedVodka,"mods"));
+            File.WriteAllText(Path.Combine(nestedVodka,"vodka.exe"),"fixture only");
+            Check(!InstallerEngine.Inspect(nestedVodka).Valid,"launcher_without_local_vicehook_does_not_escape_to_parent");
+
             string package=Path.Combine(fixture,"Package with spaces");Directory.CreateDirectory(package);
             File.WriteAllText(Path.Combine(package,"Install.ps1"),"param([string]$GameRoot)\nWrite-Output ('Selected: '+$GameRoot)\n");
             File.WriteAllText(Path.Combine(package,"Uninstall.ps1"),"param([string]$GameRoot)\nthrow 'fixture operation failed'\n");

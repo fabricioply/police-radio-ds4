@@ -8,6 +8,7 @@ internal static class Program {
     static int Main(string[] args) {
         try {
             if(args.SequenceEqual(new[]{"--self-test"}))return SelfTests();
+            if(args.SequenceEqual(new[]{"--backend-child-fail-fixture"}))return 1;
             if(args.Length==2&&args[0]=="--lease-check") {using var check=new ControllerLease(args[1]);return 0;}
             if(args.Length==4&&args[0]=="--backend-child-fixture") {
                 int fixturePid=int.Parse(args[1]);
@@ -27,9 +28,47 @@ internal static class Program {
                 Console.WriteLine("PASS C++/C# IPC version, size and all shared field offsets");return 0;
             }
             if(args.SequenceEqual(new[]{"--probe"})) {
-                var devices=NativeHid.Enumerate(out var stats);
-                Console.WriteLine(JsonSerializer.Serialize(new{backend="native-hid",count=devices.Count,diagnostics=stats,
-                    devices=devices.Select((device,index)=>new{index,model="Sony DS4 v2",transport="Bluetooth",inputBytes=device.InputLength,outputBytes=device.OutputLength})},new JsonSerializerOptions{WriteIndented=true}));return 0;
+                var btDevices=NativeHid.Enumerate(out var stats);
+                var usbDevices=NativeHid.EnumerateUsb();
+                using var buffer=new MemoryStream();
+                using(var writer=new Utf8JsonWriter(buffer,new JsonWriterOptions{Indented=true})) {
+                    writer.WriteStartObject();
+                    writer.WriteString("backend","native-hid");
+                    writer.WriteNumber("bluetoothCount",btDevices.Count);
+                    writer.WriteNumber("usbCount",usbDevices.Count);
+                    writer.WriteStartObject("diagnostics");
+                    writer.WriteNumber("interfaces",stats.Interfaces);
+                    writer.WriteNumber("sonyDs4",stats.SonyDs4);
+                    writer.WriteNumber("usbDs4",stats.UsbDs4);
+                    writer.WriteNumber("ancestryRejected",stats.AncestryRejected);
+                    writer.WriteNumber("capsRejected",stats.CapsRejected);
+                    writer.WriteString("lastSonyCaps",stats.LastSonyCaps);
+                    writer.WriteEndObject();
+                    writer.WriteStartArray("devices");
+                    int idx=0;
+                    foreach(var device in btDevices) {
+                        writer.WriteStartObject();
+                        writer.WriteNumber("index",idx++);
+                        writer.WriteString("model","Sony DS4 v2");
+                        writer.WriteString("transport","Bluetooth");
+                        writer.WriteNumber("inputBytes",device.InputLength);
+                        writer.WriteNumber("outputBytes",device.OutputLength);
+                        writer.WriteEndObject();
+                    }
+                    foreach(var device in usbDevices) {
+                        writer.WriteStartObject();
+                        writer.WriteNumber("index",idx++);
+                        writer.WriteString("model","Sony DS4 v2");
+                        writer.WriteString("transport","USB");
+                        writer.WriteNumber("inputBytes",device.InputLength);
+                        writer.WriteNumber("outputBytes",device.OutputLength);
+                        writer.WriteEndObject();
+                    }
+                    writer.WriteEndArray();
+                    writer.WriteEndObject();
+                }
+                Console.WriteLine(System.Text.Encoding.UTF8.GetString(buffer.ToArray()));
+                return 0;
             }
             if(args.SequenceEqual(new[]{"--tone"}))return Tone();
             if(args.Contains("--pid")) {
@@ -145,9 +184,17 @@ internal static class Program {
         var retired=RetainLeaseFixture(leaseKey+"-retired");
         GC.Collect();GC.WaitForPendingFinalizers();GC.Collect();
         Check(retired.IsAlive,"pending_io_owner_and_mutex_remain_rooted_across_gc");
+        var usbOn=SpeakerProtocol.UsbAudioControl(true);
+        var usbOff=SpeakerProtocol.UsbAudioControl(false);
+        Check(usbOn.Length==32&&usbOn[0]==0x05&&usbOn[1]==0xf0&&usbOn[22]==0x4f&&usbOff[22]==0,"usb_audio_control_packet_is_32_bytes_and_safe");
         int fakePid=Random.Shared.Next(1000000000,2000000000);
-        Check(BackendPolicy.Select(false)==AudioBackend.Native&&BackendPolicy.Select(true)==AudioBackend.Ds4Windows,
-            "automatic_backend_supports_ds4windows_open_and_closed");
+        Check(BackendPolicy.Select(false,false,false)==AudioBackend.Native&&
+              BackendPolicy.Select(false,false,true)==AudioBackend.Usb&&
+              BackendPolicy.Select(false,true,true)==AudioBackend.Native&&
+              BackendPolicy.Select(true,false,true)==AudioBackend.Ds4Windows,
+            "automatic_backend_supports_ds4windows_bluetooth_and_usb");
+        Check(new PresenceSnapshot(100,Array.Empty<NativeDs4>(),false,"",1).Reason(200).Contains("USB"),
+            "usb_presence_reason_is_informative");
         var pad=new NativeDs4("physical-pad",547,547);
         Check(new PresenceSnapshot(100,new[]{pad},false).Select(200)==pad,
             "connected_single_ds4_is_eligible");
@@ -208,7 +255,7 @@ internal static class Program {
                 foreach(string value in new[]{"--backend-child-fixture",coordinatorPid.ToString(),"42",epoch.ToString()})info.ArgumentList.Add(value);
                 return Process.Start(info)!;
             }
-            var supervision=Task.Run(()=>BackendSupervisor.Run(coordinatorPid,42,false,false,50,0,()=>Volatile.Read(ref ds4Windows)==1,LaunchFixture));
+            var supervision=Task.Run(()=>BackendSupervisor.Run(coordinatorPid,42,false,false,50,0,()=>Volatile.Read(ref ds4Windows)==1,LaunchFixture,()=>false,()=>false));
             bool Ready(AudioBackend backend)=>radio.Read32(12)==1&&radio.Read32(SharedRadio.Layout["backendMode"])==(int)backend;
             try {
                 bool native=SpinWait.SpinUntil(()=>Ready(AudioBackend.Native),5000);
@@ -223,6 +270,24 @@ internal static class Program {
             }finally{radio.Stop();}
             Check(supervision.Wait(10000)&&supervision.Result==0&&radio.Read32(12)==0,
                 "manual_stop_terminates_supervisor_and_child_without_restarting_backend");
+        }
+        using(var backoffFixture=MemoryMappedFile.CreateNew($"Local\\PoliceRadioDS4-v{SharedRadio.Version}-{coordinatorPid}",SharedRadio.Size)) {
+            using var view=backoffFixture.CreateViewAccessor();view.Write(0,0x34524450);view.Write(4,SharedRadio.Version);view.Write(32,1);view.Write(48,43L);
+            view.Write(SharedRadio.Layout["controllerSpeaker"],1);
+            using var radio=new SharedRadio(coordinatorPid,43);
+            int launches=0;
+            Process LaunchFail(AudioBackend backend,long epoch) {
+                Interlocked.Increment(ref launches);
+                var info=new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=false,CreateNoWindow=true};
+                info.ArgumentList.Add("--backend-child-fail-fixture");
+                return Process.Start(info)!;
+            }
+            var supervision=Task.Run(()=>BackendSupervisor.Run(coordinatorPid,43,false,false,50,0,()=>false,LaunchFail,()=>false,()=>false));
+            Thread.Sleep(1300);
+            radio.Stop();
+            bool done=supervision.Wait(5000);
+            int count=Volatile.Read(ref launches);
+            Check(done&&count>=1&&count<=3,"supervisor_applies_backoff_on_rapid_child_exits");
         }
         return failed==0?0:1;
     }

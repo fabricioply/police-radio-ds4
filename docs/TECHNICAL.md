@@ -8,9 +8,9 @@ This packaging update does not change the alpha.1 radio engine.
 
 ## Capture and coordination
 
-`PoliceRadioDS4.asi` uses ViceHook and MinHook to capture the observed `ScannerFE` mixer group in recomp build1794606036. It verifies the expected prologue before installing the hook; other layouts retain original audio. The source is48kHz mono in256-frame blocks, duplicated to stereo in a32-slot shared-memory ring with seqlock publication. IPC version4 is68416 bytes. Compiler-derived offsets are compared with C# during the build.
+`PoliceRadioDS4.asi` uses ViceHook and MinHook to capture the observed `ScannerFE` mixer group in recomp build1794606036 (with a unique 32-byte `.text` signature fallback if offsets shift). It verifies the expected prologue before installing the hook; other layouts retain original audio. The source is 48 kHz mono in 256-frame blocks, duplicated to stereo in a 32-slot shared-memory ring with seqlock publication. IPC version 4 is 68416 bytes. Compiler-derived offsets are compared with C# during the build.
 
-`ds4-native-audio.exe --auto-backend` starts exactly one worker: native Bluetooth when DS4Windows is absent, or `ds4-radio.exe --auto-detect` when present. Separate supervisor/receiver mutexes, plugin generations and worker epochs prevent retired receivers from rearming. A handoff invalidates the old epoch, disarms original-audio suppression and waits for that worker to exit before starting another.
+The plugin reads `PoliceRadioDS4/settings.json` and launches `ds4-native-audio.exe` or `ds4-radio.exe` directly without spawning `powershell.exe` (with `Start-Radio.ps1` kept for manual start/stop). `ds4-native-audio.exe --auto-backend` starts exactly one worker: native Bluetooth when DS4Windows is absent and a Bluetooth DS4 is present, `ds4-radio.exe --auto-usb` when only a physical USB DS4 is present, or `ds4-radio.exe --auto-detect` when DS4Windows is running. Separate supervisor/receiver mutexes, plugin generations, exponential child-restart backoff and worker epochs prevent retired receivers from rearming. A handoff invalidates the old epoch, disarms original-audio suppression and waits for that worker to exit before starting another.
 
 ## Native Bluetooth
 

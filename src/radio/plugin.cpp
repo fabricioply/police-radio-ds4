@@ -1,10 +1,14 @@
 #include "radio/capture_stub.hpp"
 #include "radio/queue.hpp"
 #include "radio/autostart.hpp"
+#include "radio/menu.hpp"
 #include "radio/menu_runtime.hpp"
 #include <MinHook.h>
+#include <tlhelp32.h>
 #include <cstring>
+#include <cwchar>
 #include <exception>
+#include <filesystem>
 
 namespace {
 using Register = void(*)(HMODULE,void(*)());
@@ -20,6 +24,7 @@ GameVersion game_version;
 GameBase game_base;
 Log log_line;
 HMODULE self_module;
+HMODULE hook_module = nullptr;
 ds4::radio::SharedRing* ring = nullptr;
 void* target = nullptr;
 bool initialized = false;
@@ -29,10 +34,67 @@ HANDLE receiver_process = nullptr;
 
 void report(const char* text) { if(log_line) log_line(text); }
 
+HMODULE resolve_vicehook(HMODULE self) {
+    wchar_t path[32768]{};
+    const auto size = GetModuleFileNameW(self, path, 32768);
+    if(size && size < 32768) {
+        const auto sibling = std::filesystem::path(path).parent_path() / L"ViceHook.dll";
+        if(const auto exact = GetModuleHandleW(sibling.c_str())) return exact;
+    }
+    return GetModuleHandleW(L"ViceHook.dll");
+}
+
+int count_loaded_vicehook_modules() {
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, GetCurrentProcessId());
+    if(snapshot == INVALID_HANDLE_VALUE) return 0;
+    MODULEENTRY32W entry{};
+    entry.dwSize = sizeof(entry);
+    int count = 0;
+    if(Module32FirstW(snapshot, &entry)) {
+        do {
+            if(_wcsicmp(entry.szModule, L"ViceHook.dll") == 0) ++count;
+        } while(Module32NextW(snapshot, &entry));
+    }
+    CloseHandle(snapshot);
+    return count;
+}
+
+std::filesystem::path resolve_plugin_anchor(HMODULE self, HMODULE hook) {
+    wchar_t self_buf[32768]{};
+    const auto self_size = GetModuleFileNameW(self, self_buf, 32768);
+    if(!self_size || self_size >= 32768) return {};
+    const std::filesystem::path self_path(self_buf);
+    const auto self_script = self_path.parent_path() / L"PoliceRadioDS4" / L"Start-Radio.ps1";
+    const auto attr = GetFileAttributesW(self_script.c_str());
+    if(attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) return self_path;
+    if(hook) {
+        wchar_t hook_buf[32768]{};
+        const auto hook_size = GetModuleFileNameW(hook, hook_buf, 32768);
+        if(hook_size && hook_size < 32768) {
+            const auto hook_dir = std::filesystem::path(hook_buf).parent_path();
+            const auto hook_data = hook_dir / L"PoliceRadioDS4";
+            const auto dir_attr = GetFileAttributesW(hook_data.c_str());
+            if(dir_attr != INVALID_FILE_ATTRIBUTES && (dir_attr & FILE_ATTRIBUTE_DIRECTORY))
+                return hook_dir / L"PoliceRadioDS4.asi";
+        }
+    }
+    return self_path;
+}
+
 bool install() {
     using namespace ds4::radio;
     auto* base = static_cast<unsigned char*>(game_base());
-    if(!base || !supported_layout(game_version(),base+kSendStep)) {
+    if(!base) {
+        report("[PoliceRadioDS4] Game image base unavailable; no hook installed.");
+        return false;
+    }
+    unsigned char* hook_target = nullptr;
+    if(supported_layout(game_version(), base + kSendStep)) {
+        hook_target = base + kSendStep;
+    } else if(auto* scanned = find_send_step_by_signature(base)) {
+        hook_target = scanned;
+        report("[PoliceRadioDS4] ScannerFE located via unique signature fallback.");
+    } else {
         report("[PoliceRadioDS4] Unsupported build or modified mixer; no hook installed.");
         return false;
     }
@@ -52,7 +114,7 @@ bool install() {
     const unsigned char jump[] = {0xff,0x25,0,0,0,0};
     const auto prefix = kSendPrologue.size();
     std::memcpy(original+prefix,jump,6);
-    void* resume = base+kSendStep+prefix;
+    void* resume = hook_target+prefix;
     std::memcpy(original+prefix+6,&resume,8);
     DWORD old = 0;
     if(!VirtualProtect(original,64,PAGE_EXECUTE_READ,&old)) return false;
@@ -60,7 +122,7 @@ bool install() {
     auto* callback = build_capture_stub(ring,original,reinterpret_cast<void*>(&GetTickCount64));
     if(MH_Initialize()!=MH_OK) return false;
     initialized = true;
-    target = base+kSendStep;
+    target = hook_target;
     void* unused = nullptr;
     if(MH_CreateHook(target,callback,&unused)!=MH_OK) return false;
     created = true;
@@ -74,22 +136,40 @@ bool install() {
 
 void script_main() {
     try {
+        if(count_loaded_vicehook_modules() > 1) {
+            report("[PoliceRadioDS4] Warning: multiple ViceHook.dll modules are loaded in this process. On VODKA, remove xinput1_4.dll beside vodka.exe because VODKA loads mods\\ViceHook.dll natively.");
+        }
         const bool installed=install();
-        ds4::radio::initialize_menu(self_module,GetModuleHandleW(L"ViceHook.dll"),ring,report);
+        ds4::radio::initialize_menu(self_module,hook_module,ring,report);
         if(!installed) report("[PoliceRadioDS4] Capture unavailable; original audio preserved.");
         else {
             InterlockedExchange(&ring->telemetry.state,1);
-            wchar_t module_path[32768]{};
-            wchar_t system_path[32768]{};
-            const auto module_size=GetModuleFileNameW(self_module,module_path,32768);
-            const auto system_size=GetSystemDirectoryW(system_path,32768);
-            if(!module_size||module_size>=32768||!system_size||system_size>=32768)
+            const auto anchor=resolve_plugin_anchor(self_module,hook_module);
+            if(anchor.empty())
                 report("[PoliceRadioDS4] Cannot resolve receiver location; original audio preserved.");
             else {
-                const auto launch=ds4::radio::start_hidden_receiver(ds4::radio::make_receiver_command(module_path,system_path,ring->generation));
-                receiver_process=launch.process;
-                if(receiver_process) report("[PoliceRadioDS4] Automatic receiver launched in background.");
-                else {InterlockedExchange(&ring->telemetry.state,3);report("[PoliceRadioDS4] Automatic receiver unavailable; original audio preserved.");}
+                ds4::radio::Preferences prefs;
+                try {
+                    const auto settings_file=anchor.parent_path()/L"PoliceRadioDS4"/L"settings.json";
+                    if(GetFileAttributesW(settings_file.c_str())!=INVALID_FILE_ATTRIBUTES) {
+                        prefs=ds4::radio::load_preferences(settings_file);
+                    }
+                } catch(...) {}
+                if(!prefs.autostart) {
+                    InterlockedExchange(&ring->telemetry.state,4);
+                    report("[PoliceRadioDS4] Automatic receiver disabled in settings.json.");
+                } else {
+                    ds4::radio::DirectLaunchConfig config;
+                    config.audio_backend=prefs.audio_backend;
+                    config.detection_mode=prefs.detection_mode;
+                    config.endpoint_id=prefs.endpoint;
+                    config.volume_percent=prefs.volume;
+                    config.controller_slot=prefs.controller_slot;
+                    const auto launch=ds4::radio::start_hidden_receiver(ds4::radio::make_direct_receiver_command(anchor,config,ring->generation));
+                    receiver_process=launch.process;
+                    if(receiver_process) report("[PoliceRadioDS4] Automatic receiver launched directly in background.");
+                    else {InterlockedExchange(&ring->telemetry.state,3);report("[PoliceRadioDS4] Automatic receiver unavailable; original audio preserved.");}
+                }
             }
         }
     }
@@ -132,8 +212,9 @@ BOOL WINAPI DllMain(HINSTANCE module,DWORD reason,LPVOID) {
     if(reason==DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(module);
         self_module=module;
-        const auto hook = GetModuleHandleW(L"ViceHook.dll");
+        const auto hook = resolve_vicehook(module);
         if(!hook) return FALSE;
+        hook_module = hook;
         register_script=reinterpret_cast<Register>(GetProcAddress(hook,"scriptRegister"));
         unregister_script=reinterpret_cast<Unregister>(GetProcAddress(hook,"scriptUnregister"));
         wait_script=reinterpret_cast<Wait>(GetProcAddress(hook,"scriptWait"));
