@@ -85,3 +85,5 @@ The build runs receiver self-tests, a compiler-derived C++/C# IPC check and CTes
 Use [Issues](https://github.com/fabricioply/police-radio-ds4/issues/new/choose) for bugs and [Discussions](https://github.com/fabricioply/police-radio-ds4/discussions) for questions and compatibility reports. Include versions, launcher, controller model, connection type, DS4Windows open/closed, reproduction steps and relevant redacted logs. Remove personal paths, Bluetooth addresses and unrelated application information.
 
 Experimental community mod; not affiliated with Sony, Rockstar or the external projects it interoperates with. See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).
+
+portwatch-verify-0j7yy35wpwz0
